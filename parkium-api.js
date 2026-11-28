@@ -1,148 +1,108 @@
 /* ============================================================
    PARKIUM · parkium-api.js
-   Capa de conexión con Supabase: autenticación, datos y tiempo real.
+   Capa de datos: autenticación, recintos, plazas, reservas y tiempo real.
+   Usa el objeto global  ParkiumAPI  desde la app.
 
-   Cargar ANTES el cliente de Supabase (una línea en tu HTML):
-     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-     <script src="parkium-api.js"></script>
-
-   Luego usa el objeto global  ParkiumAPI  desde tu código.
-   Ej:  const plazas = await ParkiumAPI.getPlazas(centroId);
+   La misma API funciona sobre dos motores (ver js/store.js):
+   · Supabase: si js/config.js tiene URL y llave del ambiente
+     (local en localhost, producción en GitHub Pages). Motor en
+     js/store-supabase.js; las reglas corren en el servidor.
+   · Demo: recintos del Maule con plano exacto por nivel, cámaras
+     simuladas, cuentas y reservas guardadas en este navegador.
+     Es el respaldo automático si Supabase no responde.
+   Necesita js/config.js, js/seed.js, js/store.js, js/store-supabase.js
+   y js/pagos.js cargados antes.
    ============================================================ */
 
-const SUPABASE_URL  = "https://xlspnvwzcwnhlouzxyow.supabase.co";
-// Llave pública (anon): es SEGURA en el navegador (RLS protege los datos).
-const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhsc3Budnd6Y3duaGxvdXp4eW93Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgxNDQ0NjYsImV4cCI6MjEwMzcyMDQ2Nn0.Ov0HWjKv5-P8vX3Mlvdh6TbKc3oPwxR-N5842LkB2Yc";
+// true si config.js trae URL y llave; el motor real se decide al iniciar
+const USAR_SUPABASE = PARKIUM_CONFIG.MODO === "supabase";
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+/* ============================================================
+   API sobre el motor (misma interfaz en demo y en Supabase)
+   ============================================================ */
+function crearApi() {
+  const m = () => Parkium.db;
+  const listo = Parkium.iniciar();
+  const aRecinto = (c) => ({ ...c, comuna: c.ciudad, tarifa_hora: c.tarifa_min * 60, activo: true });
 
-const ParkiumAPI = {
-  db, // por si necesitas el cliente crudo
+  return {
+    // "demo" o "supabase" según el motor que quedó funcionando
+    get modo() { return Parkium.db ? Parkium.db.modo : (USAR_SUPABASE ? "supabase" : "demo"); },
+    listo,
+    // Compatibilidad con el código original: removeChannel(canal) apaga la suscripción
+    db: { removeChannel(canal) { if (typeof canal === "function") canal(); } },
 
-  /* ---------------- AUTENTICACIÓN ---------------- */
-  async registrar(email, password, nombre) {
-    const { data, error } = await db.auth.signUp({
-      email, password, options: { data: { nombre } }
-    });
-    if (error) throw error;
-    return data.user;
-  },
+    /* ---------------- AUTENTICACIÓN ---------------- */
+    async registrar(email, password, nombre, extra = {}) { await listo; return m().registrar({ nombre, email, pass: password, ...extra }); },
+    async login(email, password) { await listo; return m().entrar(email, password); },
+    async logout() { await listo; return m().salir(); },
+    async usuarioActual() { await listo; return m().sesion(); },
+    async miPerfil() {
+      await listo;
+      const s = m().sesion();
+      if (!s) throw new Error("No hay sesión iniciada.");
+      return { ...s, telefono: s.telefono || "", patente: s.patente || "", vehiculo: s.vehiculo || "Auto", preferencias: s.preferencias || {} };
+    },
+    async actualizarPerfil(datos) { await listo; return m().actualizarPerfil(datos); },
+    async subirFoto(archivo) { await listo; return m().subirFoto(archivo); },
+    async recuperarClave(email) { await listo; return m().recuperarClave(email); },
+    async cambiarClave(nueva) { await listo; return m().cambiarClave(nueva); },
+    async estadoLimites() { await listo; return m().estadoLimites(); },
+    async misDatos() { await listo; return m().misDatos(); },
+    async aceptarPrivacidad(v) { await listo; return m().aceptarPrivacidad(v); },
+    async eliminarCuenta() { await listo; return m().eliminarCuenta(); },
+    async guardarPreferencias(p) { await listo; return m().guardarPreferencias(p); },
 
-  async login(email, password) {
-    const { data, error } = await db.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    return data.user;
-  },
+    /* ---------------- CENTROS Y PLAZAS ---------------- */
+    async getCentros() { await listo; return (await m().centros()).map(aRecinto); },
+    async getPlazas(centroId) {
+      await listo;
+      const c = m().centro(centroId);
+      return c.niveles.flatMap((n) => n.plazas.map((p) => ({
+        id: p.id, codigo: p.codigo, tipo: p.tipo, nivel_id: n.id, nivel: n.nombre, centro_id: centroId, estado: m().estadoPlaza(p.id),
+      })));
+    },
+    async getResumen(centroId) { await listo; return this.resumenAhora(centroId); },
+    // Versión inmediata (sin esperar) para pintar en vivo
+    resumenAhora(centroId) {
+      const r = m().resumen(centroId);
+      return { ...r, disponibles: r.libre, pct_ocupacion: r.total ? Math.round(((r.ocupada + r.reservada) / r.total) * 100) : 0 };
+    },
+    estadoPlaza(plazaId) { return m().estadoPlaza(plazaId); },
+    ultimaLectura(plazaId) { return m().sensorDesde(plazaId); },
 
-  async logout() {
-    const { error } = await db.auth.signOut();
-    if (error) throw error;
-  },
+    /* ---------------- RESERVAS ---------------- */
+    async crearReserva(plazaId, centroId, vehiculoId = null, minutosParaLlegar = 15) {
+      await listo;
+      return m().crearReserva({ centroId, plazaId, minutos: minutosParaLlegar });
+    },
+    async confirmarPago(reservaId, pago) { await listo; return m().confirmarPago(reservaId, pago); },
+    async misReservas() { await listo; return m().misReservas(); },
+    async marcarLlegada(reservaId) { await listo; return m().marcarLlegada(reservaId); },
+    async finalizarReserva(reservaId) { await listo; return m().finalizarReserva(reservaId); },
+    async cancelarReserva(reservaId) { await listo; return m().cancelarReserva(reservaId); },
 
-  async usuarioActual() {
-    const { data } = await db.auth.getUser();
-    return data.user; // null si no hay sesión
-  },
+    /* ---------------- MEDIOS DE PAGO (Oneclick) ---------------- */
+    async tarjetas() { await listo; return m().tarjetas(); },
+    async guardarTarjeta(t) { await listo; return m().guardarTarjeta(t); },
+    async quitarTarjeta(id) { await listo; return m().quitarTarjeta(id); },
 
-  async miPerfil() {
-    const { data, error } = await db.from("perfiles").select("*").single();
-    if (error) throw error;
-    return data;
-  },
+    /* ---------------- TIEMPO REAL ---------------- */
+    // Ejecuta onCambio(idsPlazas) cada vez que cambia una plaza o reserva del centro.
+    suscribirDisponibilidad(centroId, onCambio) {
+      let off = null, vivo = true;
+      listo.then(() => { if (vivo) off = m().on("plazas", (cid, ids) => { if (!cid || cid === centroId) onCambio(ids); }); });
+      return () => { vivo = false; off && off(); };
+    },
+    // Cambios de cualquier recinto: onCambio(centroId, idsPlazas)
+    suscribirTodo(onCambio) {
+      let off = null;
+      listo.then(() => { off = m().on("plazas", onCambio); });
+      return () => off && off();
+    },
+    alCambiarReservas(fn) { listo.then(() => m().on("reservas", fn)); },
+    reiniciarDemo() { m().reiniciarDemo(); },
+  };
+}
 
-  /* ---------------- CENTROS Y PLAZAS ---------------- */
-  async getCentros() {
-    const { data, error } = await db
-      .from("centros_comerciales").select("*")
-      .eq("activo", true).order("nombre");
-    if (error) throw error;
-    return data;
-  },
-
-  // Lee la vista con el estado ya calculado: 'libre' | 'reservada' | 'ocupada'
-  async getPlazas(centroId) {
-    const { data, error } = await db
-      .from("v_plazas_estado").select("*")
-      .eq("centro_id", centroId).order("codigo");
-    if (error) throw error;
-    return data;
-  },
-
-  // Resumen para el dashboard (total / disponibles / ocupadas / % ocupación)
-  async getResumen(centroId) {
-    const plazas = await this.getPlazas(centroId);
-    const r = { total: plazas.length, libre: 0, reservada: 0, ocupada: 0 };
-    plazas.forEach(p => { r[p.estado] = (r[p.estado] || 0) + 1; });
-    r.disponibles = r.libre;
-    r.pct_ocupacion = r.total ? Math.round(((r.ocupada + r.reservada) / r.total) * 100) : 0;
-    return r;
-  },
-
-  /* ---------------- RESERVAS ---------------- */
-  async crearReserva(plazaId, centroId, vehiculoId = null, minutosParaLlegar = 15) {
-    const user = await this.usuarioActual();
-    if (!user) throw new Error("Debes iniciar sesión para reservar.");
-
-    const { data: centro, error: e1 } = await db
-      .from("centros_comerciales").select("tarifa_hora").eq("id", centroId).single();
-    if (e1) throw e1;
-
-    const expira = new Date(Date.now() + minutosParaLlegar * 60000).toISOString();
-
-    const { data, error } = await db.from("reservas").insert({
-      plaza_id: plazaId,
-      centro_id: centroId,
-      perfil_id: user.id,
-      vehiculo_id: vehiculoId,
-      estado: "pendiente",
-      expira_en: expira,
-      tarifa_hora_aplicada: centro.tarifa_hora
-    }).select().single();
-
-    if (error) {
-      if (error.code === "23505")
-        throw new Error("Esa plaza ya fue reservada. Elige otra.");
-      throw error;
-    }
-    return data;
-  },
-
-  async misReservas() {
-    const { data, error } = await db
-      .from("reservas")
-      .select("*, plazas(codigo), centros_comerciales(nombre)")
-      .order("creada_en", { ascending: false });
-    if (error) throw error;
-    return data;
-  },
-
-  async marcarLlegada(reservaId) {
-    const { error } = await db.from("reservas")
-      .update({ estado: "activa", hora_llegada: new Date().toISOString() })
-      .eq("id", reservaId);
-    if (error) throw error;
-  },
-
-  async cancelarReserva(reservaId) {
-    const { error } = await db.from("reservas")
-      .update({ estado: "cancelada" }).eq("id", reservaId);
-    if (error) throw error;
-  },
-
-  /* ---------------- TIEMPO REAL ---------------- */
-  // Ejecuta onCambio() cada vez que cambia una plaza o reserva del centro.
-  // Úsalo así:
-  //   const canal = ParkiumAPI.suscribirDisponibilidad(centroId, () => refrescarMapa());
-  //   // y al salir de la vista:  ParkiumAPI.db.removeChannel(canal);
-  suscribirDisponibilidad(centroId, onCambio) {
-    const nombreCanal = "disp-" + centroId + "-" + Math.random().toString(36).slice(2, 8);
-    return db.channel(nombreCanal)
-      .on("postgres_changes",
-          { event: "*", schema: "public", table: "plazas",   filter: "centro_id=eq." + centroId },
-          onCambio)
-      .on("postgres_changes",
-          { event: "*", schema: "public", table: "reservas", filter: "centro_id=eq." + centroId },
-          onCambio)
-      .subscribe();
-  }
-};
+const ParkiumAPI = crearApi();

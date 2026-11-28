@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parkium – Panel del recinto</title>
+<meta name="theme-color" content="#0a1120">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="vendor/leaflet/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0a1120;color:#e8f0ff}
+button,input,select{font-family:inherit}
+:focus-visible{outline:2px solid #4a9eff;outline-offset:2px}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:#1e2f4a;border-radius:2px}
+
+/* ACCESO */
+#acceso{position:fixed;inset:0;z-index:50;background:linear-gradient(135deg,#070e1c 0%,#0d1a30 50%,#091526 100%);display:flex;align-items:center;justify-content:center;padding:20px}
+#acceso.oculto{display:none}
+.acc-wrap{display:flex;width:820px;max-width:100%;min-height:460px;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7);border:1px solid #1e2f4a}
+.acc-left{width:320px;flex-shrink:0;background:linear-gradient(145deg,#00c97a,#2b7de9,#0d2a5a);padding:36px;display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative;overflow:hidden}
+.acc-left::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.06)}
+.acc-logo{font-size:44px;font-weight:900;letter-spacing:-2px}
+.acc-logo span{color:rgba(255,255,255,.5)}
+.acc-tag{font-size:14px;color:rgba(255,255,255,.8);line-height:1.5}
+.acc-badge{background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;font-size:13px;color:rgba(255,255,255,.9)}
+.acc-right{flex:1;background:#0f1a2e;padding:36px 40px;display:flex;flex-direction:column;gap:16px;justify-content:center}
+.acc-right h1{font-size:20px}
+.rol-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:12px;background:#0b1424;border:1px solid #1e2f4a}
+.rol-op{padding:11px 8px;border:none;border-radius:9px;background:none;color:#7a8fb0;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
+.rol-op[aria-checked="true"]{background:linear-gradient(135deg,#00c4a0,#2b7de9);color:#fff}
+.rol-op:focus-visible{outline:2px solid #4a9eff;outline-offset:2px}
+.acc-right p{font-size:13px;color:#8aa0c0;line-height:1.5}
+.campo label{display:block;font-size:11px;font-weight:700;color:#5570a0;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.campo input,.campo select{width:100%;background:#162035;border:1px solid #1e2f4a;border-radius:10px;padding:11px 14px;color:#e8f0ff;font-size:14px;outline:none}
+.campo input:focus,.campo select:focus{border-color:#4a9eff66}
+.btn{padding:12px 16px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.btn-pri{background:linear-gradient(135deg,#00d4aa,#2b7de9);color:#fff}
+.btn-sec{background:#162035;border:1px solid #1e2f4a;color:#c8d8f0}
+.btn-sec:hover{border-color:#4a9eff44}
+.btn-rojo{background:#ff4d6d22;color:#ff4d6d;border:1px solid #ff4d6d44}
+.btn-chico{padding:8px 12px;font-size:12px;border-radius:9px}
+.nota{font-size:11px;color:#5570a0;line-height:1.5}
+.nota-warn{background:#ffb02012;border:1px solid #ffb02044;color:#ffb020;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5}
+.acc-error{color:#ff4d6d;font-size:13px;min-height:18px}
+.acc-aviso{color:#ffb020;font-size:13px;line-height:1.5}.acc-aviso:empty{display:none}
+#fAcceso{display:flex;flex-direction:column;gap:16px}
+body:not(.modo-real) .solo-real,body.modo-real .solo-demo,.campo.oculto{display:none}
+
+/* LAYOUT */
+#app{display:none;height:100vh;padding-left:230px}
+#app.activo{display:flex}
+.sidebar{width:230px;background:#0c1628;border-right:1px solid #1a2840;display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:20}
+.sb-logo{padding:22px 20px 18px;display:flex;align-items:center;gap:11px;border-bottom:1px solid #1a2840}
+.sb-logo img{width:38px;height:38px;border-radius:11px}
+.sb-logo b{font-size:17px;font-weight:800;display:block}
+.sb-logo small{font-size:10px;color:#4a6080}
+.sb-nav{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.nav-sec{font-size:9px;font-weight:700;color:#344f72;text-transform:uppercase;letter-spacing:1px;padding:10px 10px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:none;background:none;color:#7a8fb0;font-size:13px;font-weight:600;cursor:pointer;width:100%;text-align:left;transition:all .2s}
+.nav-item:hover{background:#162035;color:#c8d8f0}
+.nav-item.activo{background:#1e3060;color:#e8f0ff}
+.nav-item .n{margin-left:auto;font-size:10px;font-weight:800;padding:2px 7px;border-radius:8px;background:#00c97a22;color:#00c97a}
+.nav-item .n.off{background:#ff4d6d22;color:#ff4d6d}
+.sb-pie{padding:12px 10px;border-top:1px solid #1a2840;display:flex;flex-direction:column;gap:8px}
+.sb-recinto{padding:10px 12px;background:#162035;border-radius:10px}
+.sb-recinto b{font-size:12px;display:block}
+.sb-recinto small{font-size:10px;color:#4a6080}
+.sb-link{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:9px;background:#4a9eff14;color:#4a9eff;font-size:12px;font-weight:600;text-decoration:none}
+.sb-salir{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:9px;border:none;background:#ff4d6d11;color:#ff4d6d;font-size:12px;font-weight:600;cursor:pointer;width:100%}
+.contenido{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.top-bar{height:58px;flex-shrink:0;background:#0c1628;border-bottom:1px solid #1a2840;display:flex;align-items:center;padding:0 24px;gap:14px}
+.top-bar h1{font-size:16px;font-weight:700;flex:1}
+.vivo{font-size:11px;font-weight:700;color:#00c97a;display:flex;align-items:center;gap:6px}
+.vivo::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;animation:latido 2s infinite}
+.vivo.demo{color:#ffb020}
+@keyframes latido{0%{box-shadow:0 0 0 0 currentColor}70%,100%{box-shadow:0 0 0 6px transparent}}
+.reloj{font-size:12px;color:#8aa0c0;font-variant-numeric:tabular-nums}
+.vista{flex:1;overflow-y:auto;padding:20px;display:none;background:#0d1526}
+.vista.activa{display:block}
+
+/* COMPONENTES */
+.grid-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.stat-card{background:#162035;border:1px solid #1e2f4a;border-radius:12px;padding:14px;text-align:center}
+.stat-num{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat-lbl{font-size:10px;color:#5570a0;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+.dos-col{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
+.card{background:#162035;border:1px solid #1e2f4a;border-radius:14px;overflow:hidden}
+.card-cab{padding:12px 16px;border-bottom:1px solid #1e2f4a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card-cab b{font-size:14px}
+.card-cuerpo{padding:14px 16px}
+.level-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.level-tab{padding:5px 11px;border-radius:7px;border:none;background:none;color:#5570a0;font-size:12px;font-weight:600;cursor:pointer}
+.level-tab.activo{background:#4a9eff22;color:#4a9eff}
+.level-tab .lt{color:#00c97a;font-weight:800;margin-left:2px}
+.plano{overflow:auto;line-height:0;background:#1b1b1b;max-height:62vh}
+.leyenda{padding:8px 14px 12px;display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid #1e2f4a;font-size:11px;color:#5570a0;align-items:center}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.niveles{display:flex;flex-direction:column;gap:10px}
+.nivel-fila{display:grid;grid-template-columns:60px 1fr 70px;gap:10px;align-items:center;font-size:12px}
+.nivel-fila b{font-size:13px}
+.barra{height:10px;border-radius:5px;background:#0d1526;overflow:hidden;display:flex}
+.barra i{display:block;height:100%}
+.nivel-fila span{text-align:right;color:#8aa0c0;font-variant-numeric:tabular-nums}
+.eventos{list-style:none;max-height:44vh;overflow-y:auto}
+.eventos li{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:8px 16px;border-bottom:1px solid #1e2f4a;font-size:12px;align-items:center}
+.eventos li:last-child{border-bottom:none}
+.eventos .h{color:#5570a0;font-variant-numeric:tabular-nums}
+.eventos .e-ocupada{color:#ff4d6d;font-weight:700}
+.eventos .e-libre{color:#00c97a;font-weight:700}
+.origen{font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.3px}
+.o-detector{background:#00c97a22;color:#00c97a}
+.o-camara{background:#ffb02022;color:#ffb020}
+.o-manual{background:#4a9eff22;color:#4a9eff}
+.vacio{padding:24px 16px;text-align:center;color:#5570a0;font-size:13px}
+
+.det-estado{display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;background:#0d1526;border:1px solid #1e2f4a;margin-bottom:14px}
+.det-punto{width:14px;height:14px;border-radius:50%;background:#5570a0;flex-shrink:0}
+.det-punto.on{background:#00c97a;box-shadow:0 0 0 5px #00c97a33}
+.det-punto.err{background:#ff4d6d}
+.det-estado b{font-size:15px;display:block}
+.det-estado small{font-size:12px;color:#8aa0c0}
+.fila{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.fila .campo{flex:1;min-width:200px}
+pre.cmd{background:#0a1120;border:1px solid #1e2f4a;border-radius:10px;padding:12px 14px;font-size:12px;color:#c8d8f0;overflow-x:auto;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.cam-lista{display:flex;flex-direction:column;gap:8px}
+.cam{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#0d1526;border:1px solid #1e2f4a;border-radius:12px}
+.cam-ico{width:36px;height:36px;border-radius:10px;background:#162035;display:flex;align-items:center;justify-content:center;font-size:18px}
+.cam b{font-size:13px;display:block}
+.cam small{font-size:11px;color:#5570a0}
+.chip{margin-left:auto;font-size:10px;font-weight:800;padding:4px 9px;border-radius:10px;text-transform:uppercase}
+.chip-detector{background:#00c97a22;color:#00c97a}
+.chip-simulada{background:#ffb02022;color:#ffb020}
+.chip-detenida{background:#5570a022;color:#8aa0c0}
+.toggle{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#0d1526;border:1px solid #1e2f4a;border-radius:12px;margin-top:14px}
+.toggle b{font-size:13px;display:block}
+.toggle small{font-size:11px;color:#5570a0}
+.sw{position:relative;width:44px;height:24px;margin-left:auto;flex-shrink:0}
+.sw input{opacity:0;position:absolute;inset:0;cursor:pointer;margin:0}
+.sw span{position:absolute;inset:0;border-radius:12px;background:#1e2f4a;transition:.2s;pointer-events:none}
+.sw span::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#5570a0;top:3px;left:3px;transition:.2s}
+.sw input:checked+span{background:#4a9eff44}
+.sw input:checked+span::after{left:23px;background:#4a9eff}
+
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-size:10px;color:#5570a0;text-transform:uppercase;letter-spacing:.5px;padding:10px 16px;border-bottom:1px solid #1e2f4a;font-weight:700}
+td{padding:10px 16px;border-bottom:1px solid #1e2f4a;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+.badge{padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700}
+.b-activa{background:#00c97a22;color:#00c97a}
+.b-confirmada{background:#4a9eff22;color:#4a9eff}
+.b-pendiente_pago{background:#ffb02022;color:#ffb020}
+.b-finalizada{background:#5570a022;color:#8aa0c0}
+.b-cancelada,.b-expirada{background:#ff4d6d22;color:#ff4d6d}
+.ajustes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:760px}
+
+/* EDITOR DEL PLANO */
+.ed-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.ed-herr{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #1e2f4a}
+.ed-plano{max-height:64vh;touch-action:none;user-select:none}
+.ed-plano svg{cursor:default}
+.ed-plano [data-pid],.ed-plano [data-eid]{cursor:move}
+#edProps{display:flex;flex-direction:column;gap:12px}
+#edProps .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#edProps .campo input,#edProps .campo select{padding:9px 12px;font-size:13px}
+#edProps .acciones{display:flex;gap:8px;flex-wrap:wrap}
+.ed-dirty{color:#ffb020;font-weight:700}
+@media(max-width:1100px){.ed-grid{grid-template-columns:1fr}}
+
+/* MODAL */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px}
+.modal.abierto{display:flex}
+.modal-panel{background:#0f1a2e;border:1px solid #1e2f4a;border-radius:18px;width:380px;max-width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:14px}
+.modal-panel h2{font-size:17px}
+.modal-panel .fila-btn{display:flex;gap:8px}
+.modal-panel .fila-btn .btn{flex:1}
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:#00c97a;color:#fff;padding:11px 24px;border-radius:20px;font-size:14px;font-weight:700;z-index:90;opacity:0;transition:all .3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.ver{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:1100px){.dos-col{grid-template-columns:1fr}.grid-stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){
+  #app{padding-left:0}
+  .sidebar{position:fixed;bottom:0;top:auto;width:100%;height:auto;flex-direction:row;border-right:none;border-top:1px solid #1a2840}
+  .sb-logo,.sb-pie,.nav-sec{display:none}
+  .sb-nav{flex-direction:row;padding:6px}
+  .nav-item{flex-direction:column;gap:2px;font-size:10px;padding:6px 4px;text-align:center}
+  .nav-item .n{display:none}
+  .contenido{padding-bottom:64px}
+  .grid-stats{grid-template-columns:repeat(2,1fr)}
+  .ajustes{grid-template-columns:1fr}
+  .acc-wrap{flex-direction:column}.acc-left{width:100%;padding:24px}.acc-right{padding:24px}
+  .top-bar{padding:0 14px}
+}
+/* Mapa del recinto en Ajustes */
+.mapa-herr{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.mapa-herr .btn.activo{border-color:#4a9eff;color:#4a9eff;background:#4a9eff1a}
+.mapa-recinto{height:360px;border-radius:12px;overflow:hidden;border:1px solid #1e2f4a;margin-top:10px;background:#0d1526}
+.mapa-recinto .leaflet-tile-pane{filter:brightness(.62) contrast(1.05) saturate(.7) invert(.92) hue-rotate(195deg)}
+.entrada-mapa{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}
+.entrada-mapa.veh{background:#00c97a;color:#fff}
+.entrada-mapa.pea{background:#4a9eff;color:#fff}
+/* Editor: fondo y cámaras */
+.ed-sub{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#4a9eff;margin:14px 0 8px}
+.ed-cam{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:6px 0;border-bottom:1px solid #1e2f4a}
+.ed-cam small{color:#00c97a}
+/* Cámaras administrables */
+.cam{cursor:default;flex-wrap:wrap;row-gap:8px}
+.cam > div:nth-child(2){flex:1 1 180px}
+.cam-acc{display:flex;gap:6px;margin-left:auto;flex-shrink:0}
+.cam-acc .btn{padding:7px 10px;font-size:11px}
+.cam.inactiva{opacity:.55}
+.cam-resumen{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:#8aa0c0}
+.cam-resumen b{color:#e8f0ff}
+.chip-nunca{background:#5570a022;color:#8aa0c0}
+.chip-inactiva{background:#ff4d6d22;color:#ff4d6d}
+.modal-ancho{width:460px}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* Analíticas */
+.an-filtros{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.an-per{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid #1e2f4a;background:#162035;color:#c8d8f0;font-size:13px;font-weight:600;cursor:pointer}
+.an-per.activo{background:#4a9eff22;border-color:#4a9eff;color:#4a9eff}
+.an-nota{font-size:11px;color:#ffb020;margin-left:4px}
+#anCsv{margin-left:auto}
+.an-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.an-kpi{background:#162035;border:1px solid #1e2f4a;border-radius:12px;padding:14px}
+.an-kpi .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:#e8f0ff;letter-spacing:-.02em}
+.an-kpi .l{font-size:11px;font-weight:700;color:#8aa0c0;text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
+.an-kpi .s{font-size:11px;color:#5570a0;margin-top:6px;line-height:1.4}
+.an-kpi.destacado{border-color:#00c97a55}
+.an-kpi.destacado .v{color:#00c97a}
+.an-graficos{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.an-grafico svg{display:block;width:100%;height:auto}
+.an-grafico .barra{fill:#4a9eff}
+.an-grafico .barra-h{fill:none;pointer-events:all}
+.an-grafico .barra-h:hover+.barra,.an-grafico g:hover .barra{fill:#7cb8ff}
+.an-grafico text{fill:#8aa0c0;font-size:10px}
+.an-grafico .eje{stroke:#1e2f4a}
+.an-tip{position:fixed;z-index:70;pointer-events:none;background:#0c1628;border:1px solid #1e2f4a;border-radius:10px;padding:8px 10px;font-size:12px;color:#e8f0ff;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.an-tip small{display:block;color:#8aa0c0}
+.an-est{display:flex;flex-direction:column;gap:10px}
+.an-est-fila{display:grid;grid-template-columns:minmax(72px,110px) minmax(60px,1fr) 36px;gap:10px;align-items:center;font-size:12px;color:#c8d8f0}
+.an-est-fila .tr{height:10px;border-radius:5px;background:#0d1526;overflow:hidden}
+.an-est-fila .tr i{display:block;height:100%;border-radius:5px;background:#4a9eff}
+.an-est-fila b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:1100px){.an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.an-graficos{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.alerta-banda{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 16px;padding:12px 16px;border-radius:12px;border:1px solid #ff4d6d55;background:#ff4d6d14;color:#ffb3c0;font-size:13px;font-weight:700;cursor:pointer;text-align:left}
+.alerta-banda.aviso{border-color:#ffb02055;background:#ffb02012;color:#ffd48a}
+.alerta-banda span{margin-left:auto;font-weight:600;opacity:.8}
+.seg{display:flex;gap:4px;margin-left:auto;background:#0d1626;border-radius:9px;padding:3px}
+.seg-btn{border:0;background:none;color:#7a8fb0;font-size:12px;font-weight:700;padding:6px 10px;border-radius:7px;cursor:pointer}
+.seg-btn.activo{background:#1e3060;color:#e8f0ff}
+.alertas{list-style:none;margin:8px 0 0;padding:0}
+.alertas li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #1c2a44}
+.alertas li:last-child{border-bottom:0}
+.alertas .ic{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:16px;background:#ffb0201c}
+.alertas li.urgente .ic{background:#ff4d6d22}
+.alertas li.resuelta{opacity:.55}
+.alertas li.resuelta .ic{background:#00c97a1c}
+.alertas .tx{flex:1;min-width:0}
+.alertas .tx b{display:block;font-size:13px;color:#e8f0ff}
+.alertas .tx small{color:#7a8fb0;font-size:12px}
+.alertas .et{font-size:10px;font-weight:800;padding:2px 7px;border-radius:7px;margin-left:6px;vertical-align:1px;background:#ffb02022;color:#ffb020;text-transform:uppercase;letter-spacing:.03em}
+.alertas li.urgente .et{background:#ff4d6d22;color:#ff4d6d}
+.alertas .vacia{justify-content:center;color:#7a8fb0;font-size:13px;padding:28px 0}
+.liq-mes{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid #1e2f4a;background:#162035;color:#e8f0ff;font-size:13px;font-weight:600}
+.liq-doc{max-width:960px}
+.liq-cab{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.liq-cab b{display:block;font-size:18px;color:#e8f0ff}
+.liq-cab small{color:#7a8fb0;font-size:12px}
+.liq-estado{margin-left:auto;font-size:11px;font-weight:800;padding:4px 10px;border-radius:8px;background:#00c97a22;color:#00c97a;white-space:nowrap}
+.liq-estado.curso{background:#ffb02022;color:#ffb020}
+.liq-cuentas{background:#111b2e;border:1px solid #1e2f4a;border-radius:14px;padding:6px 20px;margin-bottom:16px}
+.liq-fila{display:flex;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid #1e2f4a;font-size:14px;color:#c8d8f0}
+.liq-fila:last-child{border-bottom:0}
+.liq-fila small{display:block;color:#7a8fb0;font-size:12px;margin-top:2px}
+.liq-fila .m{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.liq-fila.resta .m{color:#ff8fa3}
+.liq-fila.total{font-size:16px;color:#e8f0ff}
+.liq-fila.total .m{font-size:22px;color:#00c97a}
+.liq-fila.info{font-size:13px;color:#7a8fb0}
+.liq-fila.info .m{color:#7a8fb0;font-weight:600}
+.liq-card{margin-bottom:16px}
+details.liq-card summary{cursor:pointer;list-style:none}
+details.liq-card summary::-webkit-details-marker{display:none}
+details.liq-card summary b::before{content:'▸ ';color:#7a8fb0}
+details.liq-card[open] summary b::before{content:'▾ '}
+th.num,td.num{text-align:right}
+td.anulado{color:#ff8fa3}
+.liq-pie{margin-top:4px}
+@media print{
+  body{background:#fff!important;color:#000}
+  .sidebar,.top-bar,.an-filtros,#toast,.vista:not(#v-liquidacion){display:none!important}
+  #app,.contenido{display:block!important;padding:0!important;margin:0!important}
+  #v-liquidacion{display:block!important}
+  .liq-doc{max-width:none}
+  .liq-cab b,.liq-fila,.liq-fila.total,th,td,.card-cab b{color:#000!important}
+  .liq-cuentas,.card{background:#fff!important;border-color:#bbb!important;box-shadow:none!important}
+  .liq-fila,th,td{border-color:#ddd!important}
+  .liq-fila.total .m{color:#000!important}
+  details.liq-card>*{display:block}
+  details.liq-card summary b::before{content:''}
+}
+.mapeo-panel{width:min(1180px,96vw);max-height:94vh;overflow:auto}
+.mapeo-cab{display:flex;align-items:flex-start;gap:12px}
+.mapeo-cab .nota{margin-top:4px}
+.mapeo-subir{margin-left:auto;white-space:nowrap;cursor:pointer}
+.mapeo-cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
+.mapeo-foto{position:relative;background:#081120;border:1px solid #1e2f4a;border-radius:12px;overflow:hidden;min-height:260px;display:grid;place-items:center}
+.mapeo-foto img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.mapeo-foto svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.mapeo-foto .vacio{padding:40px 24px;line-height:1.6}
+.mapeo-lado{display:flex;flex-direction:column;gap:10px}
+.mapeo-izq{display:flex;flex-direction:column;gap:12px;min-width:0}
+.cob-card{margin-top:16px}
+.cob-card .card-cab{flex-wrap:wrap}
+.cob-card .card-cab .level-tabs{margin-left:auto}
+.cob-resumen{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.cob-resumen div{background:#111b2e;border:1px solid #1e2f4a;border-radius:10px;padding:8px 12px;font-size:12px;color:#7a8fb0}
+.cob-resumen div b{display:block;font-size:18px;color:#e8f0ff}
+.cob-resumen .cob-pct b{color:#00c97a}
+.cob-plano{overflow:auto;border-radius:10px;background:#141414}
+.cob-plano svg{display:block}
+.cob-leyenda{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 4px;font-size:11px;color:#7a8fb0}
+.cob-leyenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cob-leyenda i.cob-sug-ico{background:none;width:auto;height:auto;font-style:normal}
+.cob-sugerencias{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.cob-sug{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#ff8a2012;border:1px solid #ff8a2040;font-size:13px;color:#c8d8f0;line-height:1.45}
+.cob-sug.ok{background:#00c97a12;border-color:#00c97a40}
+.cob-sug small{display:block;color:#7a8fb0;font-size:12px}
+.mapeo-proy{border:1px solid #2b7de955;border-radius:12px;padding:10px;background:#0b1424}
+.mapeo-proy-cab{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.mapeo-proy-cab b{flex:1;color:#c8d8f0;font-weight:600;line-height:1.4}
+.mapeo-plano{overflow:auto;border-radius:8px}
+.mapeo-plano svg{display:block;cursor:crosshair}
+#mmProyectar.activo{background:#2b7de9;color:#fff;border-color:#2b7de9}
+.mapeo-plazas{display:flex;flex-wrap:wrap;gap:5px;max-height:330px;overflow:auto;padding:2px}
+.mapeo-plazas button{min-width:44px;padding:6px 7px;border-radius:8px;border:1px solid #1e2f4a;background:#162035;color:#c8d8f0;font-size:12px;font-weight:700;cursor:pointer}
+.mapeo-plazas button.hecha{background:#00c97a22;border-color:#00c97a66;color:#00c97a}
+.mapeo-plazas button.sel{background:#ff8a2033;border-color:#ff8a20;color:#ffb070}
+.mapeo-leyenda{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#7a8fb0}
+.mapeo-leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mapeo-leyenda i.ok{background:#00c97a88}.mapeo-leyenda i.sel{background:#ff8a20}
+.mapeo-pie{align-items:center}
+#modalMapeo.modo-linea #mmProyectar,#modalMapeo.modo-linea #mmPlazas,#modalMapeo.modo-linea .mapeo-leyenda,#modalMapeo.modo-linea .mapeo-lado .campo{display:none}
+.nivel-conteo{display:flex;align-items:center;gap:8px;font-size:11px;color:#7a8fb0;margin:-4px 0 8px}
+.conteo-aviso{padding:28px 20px;text-align:center;line-height:1.6;color:#c8d8f0}
+.conteo-aviso b.n{display:block;font-size:34px;color:#00c97a}
+[hidden]{display:none!important}   /* que ningún estilo (display:flex de botones o franjas) le gane a hidden */
+.mapeo-pie .nota{flex:1}
+.mapeo-pie .btn{flex:0 0 auto!important}
+@media (max-width:860px){.mapeo-cuerpo{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ ACCESO ═══════════ -->
+<div id="acceso">
+  <div class="acc-wrap">
+    <div class="acc-left">
+      <div class="acc-logo">P<span>.</span></div>
+      <div class="acc-tag">Panel del recinto<br>Tu estacionamiento en vivo, desde tus propias cámaras.</div>
+      <div class="acc-badge">📷 Cámaras existentes, sin sensores</div>
+      <div class="acc-badge">📊 Ocupación por nivel en tiempo real</div>
+      <div class="acc-badge">📋 Reservas y adelantos del día</div>
+    </div>
+    <div class="acc-right">
+      <div class="rol-switch" role="radiogroup" aria-label="Cómo entras a Parkium">
+        <button type="button" role="radio" class="rol-op" data-rol="conductor" aria-checked="false">🚗 Soy conductor</button>
+        <button type="button" role="radio" class="rol-op" data-rol="admin" aria-checked="true">🏢 Administro un recinto</button>
+      </div>
+      <h1>Administración del recinto</h1>
+      <p class="solo-demo">Elige el estacionamiento que administras.</p>
+      <p class="solo-real">Entra con la cuenta de administración de tu recinto.</p>
+      <form id="fAcceso">
+        <div class="acc-aviso" id="accAviso" role="status"></div>
+        <div class="campo solo-real" id="campoEmail"><label for="accEmail">Correo</label><input id="accEmail" type="email" autocomplete="username" required></div>
+        <div class="campo solo-real" id="campoPass"><label for="accPass">Contraseña</label><input id="accPass" type="password" autocomplete="current-password" required></div>
+        <div class="campo" id="campoRecinto"><label for="selRecinto">Recinto</label><select id="selRecinto"></select></div>
+        <button class="btn btn-pri" id="btnEntrar" type="submit">Entrar al panel</button>
+        <div class="acc-error" id="accError" role="alert"></div>
+      </form>
+      <div class="nota-warn solo-demo">Modo demostración: cualquiera puede entrar a cualquier recinto. Con Supabase, cada administrador entra con su propia cuenta y solo ve su recinto.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PANEL ═══════════ -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="sb-logo"><img src="icons/icon-192.png" alt=""><div><b>Parkium</b><small>Panel del recinto</small></div></div>
+    <nav class="sb-nav">
+      <div class="nav-sec">Operación</div>
+      <button class="nav-item activo" data-vista="vivo">📊 <span>En vivo</span></button>
+      <button class="nav-item" data-vista="alertas">🔔 <span>Alertas</span><i class="n off" id="navAlertas" hidden>0</i></button>
+      <button class="nav-item" data-vista="camaras">📷 <span>Cámaras</span><i class="n off" id="navDet">OFF</i></button>
+      <button class="nav-item" data-vista="reservas">📋 <span>Reservas</span><i class="n" id="navRes">0</i></button>
+      <button class="nav-item" data-vista="analiticas">📈 <span>Analíticas</span></button>
+      <button class="nav-item" data-vista="liquidacion">🧾 <span>Liquidación</span></button>
+      <div class="nav-sec">Recinto</div>
+      <button class="nav-item" data-vista="plano">🗺️ <span>Plano</span><i class="n off" id="navPlano" hidden>●</i></button>
+      <button class="nav-item" data-vista="ajustes">⚙️ <span>Ajustes</span></button>
+    </nav>
+    <div class="sb-pie">
+      <div class="sb-recinto"><b id="sbNombre">–</b><small id="sbCiudad">–</small></div>
+      <a class="sb-link" id="lnkPantalla" href="pantalla.html" target="_blank" rel="noopener">📺 Pantalla de entrada</a>
+      <a class="sb-link" href="index.html" target="_blank" rel="noopener">📱 Abrir app del conductor</a>
+      <button class="sb-salir" id="btnSalir">🚪 Cambiar de recinto</button>
+    </div>
+  </aside>
+
+  <div class="contenido">
+    <div class="top-bar">
+      <h1 id="titulo">En vivo</h1>
+      <span class="vivo demo" id="vivoTag">Simulado</span>
+      <span class="reloj" id="reloj"></span>
+    </div>
+
+    <!-- EN VIVO -->
+    <section class="vista activa" id="v-vivo">
+      <button class="alerta-banda" id="bandaAlertas" hidden onclick="ir('alertas')"></button>
+      <div class="grid-stats">
+        <div class="stat-card"><div class="stat-num" id="sTotal">–</div><div class="stat-lbl">Plazas</div></div>
+        <div class="stat-card"><div class="stat-num" id="sLibre" style="color:#00c97a">–</div><div class="stat-lbl">Libres</div></div>
+        <div class="stat-card"><div class="stat-num" id="sOcupada" style="color:#ff4d6d">–</div><div class="stat-lbl">Ocupadas</div></div>
+        <div class="stat-card"><div class="stat-num" id="sReservada" style="color:#4a9eff">–</div><div class="stat-lbl">Reservadas</div></div>
+        <div class="stat-card"><div class="stat-num" id="sPct">–</div><div class="stat-lbl">Ocupación</div></div>
+      </div>
+      <div class="dos-col">
+        <div class="card">
+          <div class="card-cab"><b>Mapa de espacios</b><div class="level-tabs" id="tabsNivel"></div></div>
+          <div class="plano" id="plano"></div>
+          <div class="leyenda">
+            <span><i style="background:#00c97a44;border:1px solid #00c97a66"></i>Libre</span>
+            <span><i style="background:#ff4d6d44;border:1px solid #ff4d6d66"></i>Ocupada</span>
+            <span><i style="background:#4a9eff44;border:1px solid #4a9eff66"></i>Reservada</span>
+            <span style="margin-left:auto">Toca una plaza para corregirla a mano</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card"><div class="card-cab"><b>Ocupación por nivel</b></div><div class="card-cuerpo niveles" id="niveles"></div></div>
+          <div class="card"><div class="card-cab"><b>Actividad de las cámaras</b></div><ul class="eventos" id="eventos"></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ALERTAS -->
+    <section class="vista" id="v-alertas">
+      <div class="card" style="max-width:900px">
+        <div class="card-cab"><b>Alertas del recinto</b>
+          <div class="seg" role="tablist" aria-label="Qué alertas ver">
+            <button class="seg-btn activo" data-filtro="abiertas" role="tab" aria-selected="true">Abiertas</button>
+            <button class="seg-btn" data-filtro="todas" role="tab" aria-selected="false">Últimas 24 h</button>
+          </div>
+        </div>
+        <div class="card-cuerpo">
+          <p class="nota" id="alertasNota">Se revisan cada minuto: cámaras sin señal, ocupación alta y autos que llevan demasiado tiempo. Se cierran solas cuando el problema se resuelve. Los umbrales se cambian en Ajustes.</p>
+          <div class="fila-btn" style="justify-content:flex-start;margin:10px 0 4px">
+            <button class="btn btn-sec btn-chico" id="btnNotifAlertas">🔔 Avisarme en este computador</button>
+            <button class="btn btn-sec btn-chico" id="btnRevisarTodas">✓ Marcar todas como revisadas</button>
+          </div>
+          <ul class="alertas" id="listaAlertas"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CÁMARAS -->
+    <section class="vista" id="v-camaras">
+      <div class="dos-col">
+        <div class="card">
+          <div class="card-cab"><b>Detector ParkiumVision</b></div>
+          <div class="card-cuerpo">
+            <div class="det-estado"><div class="det-punto" id="detPunto"></div><div><b id="detTitulo">Desconectado</b><small id="detSub">Conecta el detector para ver lo que detectan las cámaras reales.</small></div></div>
+            <div class="fila">
+              <div class="campo"><label for="detUrl">Dirección del puente</label><input id="detUrl" value="http://127.0.0.1:8765"></div>
+              <button class="btn btn-pri" id="btnDet">Conectar detector</button>
+            </div>
+            <p class="nota" style="margin:14px 0 8px">Cómo conectarlo: en el computador del recinto (con la cámara o el NVR), abre una terminal en la carpeta <b>app/detector</b> y corre:</p>
+            <pre class="cmd" id="detCmd"></pre>
+            <p class="nota" style="margin-top:8px">Con el token de la cámara (🔑), el detector envía una foto de lo que ve. Luego, en <b>🗺️ Mapear</b>, marca las 4 esquinas de cada plaza sobre esa foto: el detector descarga ese mapeo solo, sin tocar su computador. Sin cámara, puedes probar con un video: <b>--video archivo.mp4</b>.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-cab"><b>Cámaras del recinto</b><button class="btn btn-pri btn-chico" id="btnNuevaCam">+ Agregar cámara</button></div>
+          <div class="card-cuerpo">
+            <div class="cam-resumen" id="camResumen"></div>
+            <div class="cam-lista" id="camLista"></div>
+            <div class="toggle" id="simBox">
+              <div><b>Simulador de cámaras</b><small>Mueve autos en los niveles sin detector real (modo demo)</small></div>
+              <label class="sw"><input type="checkbox" id="chkSim" aria-label="Simulador de cámaras"><span></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card cob-card">
+        <div class="card-cab"><b>Cobertura del estacionamiento</b><span class="nota">Qué plazas ven las cámaras y qué tan bien, según su mapeo</span><div class="level-tabs" id="cobTabs"></div></div>
+        <div class="card-cuerpo">
+          <div class="cob-resumen" id="cobResumen"></div>
+          <div class="cob-plano" id="cobPlano"></div>
+          <div class="cob-leyenda">
+            <span><i style="background:#00c97a"></i>2 o más cámaras</span>
+            <span><i style="background:#7fe0b8"></i>Bien vista</span>
+            <span><i style="background:#ffb020"></i>Regular (se ve chica)</span>
+            <span><i style="background:#ff6b3d"></i>Mal vista (muy lejos)</span>
+            <span><i style="background:#4a9eff"></i>Por conteo en el acceso</span>
+            <span><i style="background:#3a4d6e"></i>Sin cámara</span>
+            <span><i class="cob-sug-ico">📷</i>Cámara sugerida</span>
+          </div>
+          <div class="cob-sugerencias" id="cobSug"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALÍTICAS -->
+    <section class="vista" id="v-liquidacion">
+      <div class="an-filtros">
+        <label class="nota" for="liqMes">Mes</label>
+        <select id="liqMes" class="liq-mes"></select>
+        <span class="an-nota" id="liqNota"></span>
+        <button class="btn btn-sec btn-chico" id="liqCsv" style="margin-left:auto">⬇ Exportar CSV</button>
+        <button class="btn btn-sec btn-chico" id="liqImprimir">🖨 Imprimir o guardar PDF</button>
+      </div>
+      <div class="liq-doc" id="liqDoc">
+        <div class="liq-cab">
+          <div><b id="liqTitulo">Liquidación</b><small id="liqSub"></small></div>
+          <span class="liq-estado" id="liqEstado"></span>
+        </div>
+        <div class="liq-cuentas" id="liqCuentas"></div>
+        <div class="card liq-card">
+          <div class="card-cab"><b>Detalle por día</b><span class="nota">Cada pago cuenta el día en que se cobró; un reembolso, el día en que se devolvió</span></div>
+          <div style="overflow-x:auto"><table><thead><tr><th>Día</th><th class="num">Pagos</th><th class="num">Cobrado</th><th class="num">Reembolsos</th><th class="num">Cargo Parkium</th><th class="num">Neto</th></tr></thead><tbody id="liqDias"></tbody></table></div>
+        </div>
+        <details class="card liq-card" id="liqDetalleCaja">
+          <summary class="card-cab"><b>Pagos del mes</b><span class="nota" id="liqDetalleNota"></span></summary>
+          <div style="overflow-x:auto"><table><thead><tr><th>Fecha</th><th>Reserva</th><th>Plaza</th><th>Tipo</th><th>Medio</th><th>Autorización</th><th>Estado</th><th class="num">Pagado</th><th class="num">Al recinto</th></tr></thead><tbody id="liqDetalle"></tbody></table></div>
+        </details>
+        <p class="nota liq-pie">El conductor no le paga a Parkium: solo paga el adelanto y el saldo, que son del recinto. Parkium descuenta un cargo fijo por cada reserva pagada y factura aparte la mantención mensual (la instalación se cobró una sola vez al conectar el recinto). Los montos no incluyen la comisión de Transbank. Documento informativo; no reemplaza a la factura.</p>
+      </div>
+    </section>
+
+    <section class="vista" id="v-analiticas">
+      <div class="an-filtros" role="group" aria-label="Período">
+        <button class="an-per activo" data-dias="1">Hoy</button>
+        <button class="an-per" data-dias="7">7 días</button>
+        <button class="an-per" data-dias="30">30 días</button>
+        <button class="an-per" data-dias="mes">Este mes</button>
+        <span class="an-nota" id="anNota"></span>
+        <button class="btn btn-sec btn-chico" id="anCsv">⬇ Exportar CSV</button>
+      </div>
+      <div class="an-kpis" id="anKpis"></div>
+      <div class="an-graficos">
+        <div class="card">
+          <div class="card-cab"><b>Ingresos por día</b><span class="nota">Pagos aprobados (adelantos y saldos)</span></div>
+          <div class="card-cuerpo"><div class="an-grafico" id="anDias"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-cab"><b>Ocupación promedio por hora</b><span class="nota">Libres = 100 − ocupación</span></div>
+          <div class="card-cuerpo"><div class="an-grafico" id="anHoras"></div></div>
+        </div>
+      </div>
+      <div class="an-graficos">
+        <div class="card">
+          <div class="card-cab"><b>Cómo terminaron las reservas</b></div>
+          <div class="card-cuerpo" id="anEstados"></div>
+        </div>
+        <div class="card">
+          <div class="card-cab"><b>Plazas más reservadas</b></div>
+          <div style="overflow-x:auto"><table><thead><tr><th>Plaza</th><th>Nivel</th><th>Reservas</th></tr></thead><tbody id="anTop"></tbody></table></div>
+        </div>
+      </div>
+      <div class="an-tip" id="anTip" role="tooltip" hidden></div>
+    </section>
+
+    <!-- RESERVAS -->
+    <section class="vista" id="v-reservas">
+      <div class="grid-stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat-card"><div class="stat-num" id="rEnCamino" style="color:#4a9eff">0</div><div class="stat-lbl">En camino</div></div>
+        <div class="stat-card"><div class="stat-num" id="rEstacionados" style="color:#00c97a">0</div><div class="stat-lbl">Estacionados</div></div>
+        <div class="stat-card"><div class="stat-num" id="rTotal">0</div><div class="stat-lbl">Reservas totales</div></div>
+        <div class="stat-card"><div class="stat-num" id="rCobrado">$0</div><div class="stat-lbl">Cobrado</div></div>
+      </div>
+      <div class="card">
+        <div class="card-cab"><b>Reservas del recinto</b><span class="nota">Se actualiza en vivo</span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Plaza</th><th>Conductor</th><th>Estado</th><th>Adelanto</th><th>Total</th></tr></thead><tbody id="tablaRes"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- PLANO (editor) -->
+    <section class="vista" id="v-plano">
+      <div class="ed-grid">
+        <div class="card">
+          <div class="card-cab">
+            <div class="level-tabs" id="edTabs"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn btn-sec btn-chico" id="edNuevoNivel">＋ Nivel</button>
+              <button class="btn btn-sec btn-chico" id="edDescartar">Descartar</button>
+              <button class="btn btn-pri btn-chico" id="edGuardar">💾 Guardar plano</button>
+            </div>
+          </div>
+          <div class="ed-herr" role="toolbar" aria-label="Agregar al plano">
+            <button class="btn btn-sec btn-chico" data-add="fila">🅿️ Fila de plazas</button>
+            <button class="btn btn-sec btn-chico" data-add="pasillo">➖ Pasillo</button>
+            <button class="btn btn-sec btn-chico" data-add="rampa">↗ Rampa</button>
+            <button class="btn btn-sec btn-chico" data-add="entrada">➜ Entrada</button>
+            <button class="btn btn-sec btn-chico" data-add="salida">⬅ Salida</button>
+            <button class="btn btn-sec btn-chico" data-add="ascensor">🛗 Ascensor</button>
+            <button class="btn btn-sec btn-chico" data-add="escalera">🪜 Escalera</button>
+            <button class="btn btn-sec btn-chico" data-add="columna">■ Columna</button>
+            <button class="btn btn-sec btn-chico" data-add="bloque" title="Locales, jardineras, muros: dan la forma real del edificio">▦ Bloque</button>
+            <label class="btn btn-sec btn-chico" for="edFondoArchivo" title="Sube una foto aérea o el plano del recinto y calca encima">🖼 Foto de fondo</label>
+            <input type="file" id="edFondoArchivo" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div class="plano ed-plano" id="edPlano"></div>
+          <div class="leyenda"><span>Arrastra para mover · Shift+clic para elegir varios · flechas para ajustar · Supr para borrar · 📷 = cámaras (arrástralas a su lugar) · cuadrícula de 0,5 m</span><span style="margin-left:auto" id="edEstado"></span></div>
+        </div>
+        <div class="card"><div class="card-cab"><b id="edPropTit">Propiedades</b></div><div class="card-cuerpo" id="edProps"></div></div>
+      </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section class="vista" id="v-ajustes">
+      <div class="card" style="max-width:800px;margin-bottom:16px">
+        <div class="card-cab"><b>Ubicación en el mapa</b><span class="nota">Lo ven los conductores: la ruta los lleva a la entrada de autos</span></div>
+        <div class="card-cuerpo">
+          <div class="mapa-herr" role="toolbar" aria-label="Dibujar en el mapa">
+            <button class="btn btn-sec btn-chico" data-mapa="contorno">⬠ Dibujar contorno</button>
+            <button class="btn btn-sec btn-chico" data-mapa="vehicular">➜ Agregar entrada de autos</button>
+            <button class="btn btn-sec btn-chico" data-mapa="peatonal">🚶 Agregar acceso peatonal</button>
+            <button class="btn btn-sec btn-chico" id="mapaLimpiar">Borrar todo</button>
+            <button class="btn btn-pri btn-chico" id="mapaGuardar">Guardar ubicación</button>
+          </div>
+          <p class="nota" id="mapaAyuda">Elige qué dibujar y toca el mapa. Contorno: toca cada esquina del estacionamiento y luego «Terminar». Toca una entrada para borrarla.</p>
+          <div id="mapaRecinto" class="mapa-recinto"></div>
+        </div>
+      </div>
+      <div class="card" style="max-width:800px;margin-bottom:16px">
+        <div class="card-cab"><b>Alertas</b><span class="nota">Cuándo avisar a la administración</span></div>
+        <form class="card-cuerpo" id="fAlertas">
+          <div class="ajustes">
+            <div class="campo"><label for="alOcup">Ocupación alta (%)</label><input id="alOcup" type="number" min="50" max="100" step="1" required></div>
+            <div class="campo"><label for="alSenal">Cámara sin señal (minutos)</label><input id="alSenal" type="number" min="2" max="1440" step="1" required></div>
+            <div class="campo"><label for="alHoras">Auto en la misma plaza (horas)</label><input id="alHoras" type="number" min="1" max="72" step="1" required></div>
+          </div>
+          <div style="margin-top:16px"><button class="btn btn-pri" type="submit">💾 Guardar umbrales</button></div>
+        </form>
+      </div>
+      <div class="card" style="max-width:800px">
+        <div class="card-cab"><b>Datos del recinto</b><span class="nota">Los cambios se ven al instante en la app del conductor</span></div>
+        <form class="card-cuerpo" id="fAjustes">
+          <div class="ajustes">
+            <div class="campo"><label for="aTarifa">Tarifa ($ por minuto)</label><input id="aTarifa" type="number" min="0" step="1"></div>
+            <div class="campo"><label for="aAdelanto">Adelanto por reserva ($)</label><input id="aAdelanto" type="number" min="0" step="100"></div>
+            <div class="campo"><label for="aAbre">Abre</label><input id="aAbre" type="time"></div>
+            <div class="campo"><label for="aCierra">Cierra</label><input id="aCierra" type="time"></div>
+          </div>
+          <div class="toggle"><div><b>Acepta reservas</b><small>Si lo apagas, la app solo muestra los cupos</small></div><label class="sw"><input type="checkbox" id="aReservable" aria-label="Acepta reservas"><span></span></label></div>
+          <div class="toggle"><div><b>Estacionamiento techado</b><small>Se muestra en la app y en el filtro «Techado»</small></div><label class="sw"><input type="checkbox" id="aTechado" aria-label="Techado"><span></span></label></div>
+          <div style="margin-top:16px"><button class="btn btn-pri" type="submit">💾 Guardar cambios</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- CORRECCIÓN MANUAL DE PLAZA -->
+<div class="modal" id="modalPlaza">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="mpTitulo">
+    <h2 id="mpTitulo">Plaza</h2>
+    <p class="nota" id="mpSub"></p>
+    <div class="fila-btn">
+      <button class="btn btn-sec" id="mpLibre">🟢 Marcar libre</button>
+      <button class="btn btn-rojo" id="mpOcupada">🚗 Marcar ocupada</button>
+    </div>
+    <button class="btn btn-sec" id="mpCerrar">Cerrar</button>
+  </div>
+</div>
+<div class="modal" id="modalMapeo">
+  <div class="modal-panel mapeo-panel" role="dialog" aria-modal="true" aria-labelledby="mmTitulo">
+    <div class="mapeo-cab">
+      <div><h2 id="mmTitulo">Mapear plazas</h2><p class="nota" id="mmSub"></p></div>
+      <button class="btn btn-sec btn-chico mapeo-subir" id="mmProyectar" title="Marca 4 puntos iguales en el plano y en la foto, y se dibujan solas todas las plazas">📐 Proyectar desde el plano</button>
+      <label class="btn btn-sec btn-chico">📷 Subir foto de la cámara<input type="file" id="mmArchivo" accept="image/*" hidden></label>
+    </div>
+    <div class="mapeo-cuerpo">
+      <div class="mapeo-izq">
+        <div class="mapeo-foto" id="mmFoto"></div>
+        <div class="mapeo-proy" id="mmProy" hidden>
+          <div class="mapeo-proy-cab">
+            <b id="mmProyPaso"></b>
+            <button class="btn btn-sec btn-chico" id="mmProyReiniciar">Volver a marcar</button>
+            <button class="btn btn-pri btn-chico" id="mmProyAplicar" hidden></button>
+          </div>
+          <div class="mapeo-plano" id="mmPlano"></div>
+        </div>
+      </div>
+      <div class="mapeo-lado">
+        <div class="campo"><label for="mmNivel">Nivel</label><select id="mmNivel"></select></div>
+        <p class="nota" id="mmAyuda"></p>
+        <div class="mapeo-plazas" id="mmPlazas" role="listbox" aria-label="Plazas del nivel"></div>
+        <div class="mapeo-leyenda"><span><i class="ok"></i>Marcada en esta cámara</span><span><i class="sel"></i>Seleccionada</span></div>
+        <button class="btn btn-sec btn-chico" id="mmQuitar" hidden>Quitar la zona de esta plaza</button>
+      </div>
+    </div>
+    <p class="acc-error" id="mmError" role="alert"></p>
+    <div class="fila-btn mapeo-pie">
+      <span class="nota" id="mmCuenta"></span>
+      <button class="btn btn-sec" id="mmCancelar">Cancelar</button>
+      <button class="btn btn-pri" id="mmGuardar">Guardar mapeo</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="modalCam">
+  <div class="modal-panel modal-ancho" role="dialog" aria-modal="true" aria-labelledby="mcTitulo">
+    <h2 id="mcTitulo">Cámara</h2>
+    <div class="campo"><label for="mcNombre">Nombre</label><input id="mcNombre" placeholder="Ej: Cámara acceso N1"></div>
+    <div class="campo"><label for="mcTipo">Qué hace esta cámara</label>
+      <select id="mcTipo"><option value="plazas">Mira plazas (sabe cuál está libre)</option><option value="acceso">Cuenta autos en la entrada de un nivel</option></select>
+      <p class="nota" id="mcTipoNota" style="margin-top:6px"></p></div>
+    <div class="campo"><label for="mcNivel">Nivel que mira</label><select id="mcNivel"></select></div>
+    <div class="campo" id="mcCampoPlazas"><label for="mcPlazas">Plazas que cubre</label><input id="mcPlazas" placeholder="Ej: A1-A12, B3, B4 (vacío = todo el nivel)">
+      <p class="nota" id="mcPlazasNota" style="margin-top:6px"></p></div>
+    <div class="campo"><label for="mcDesc">Ubicación o nota (opcional)</label><input id="mcDesc" placeholder="Ej: poste junto a la rampa, mirando al norte"></div>
+    <label class="toggle"><div><b>Activa</b><small>Una cámara desactivada no puede informar</small></div>
+      <span class="sw"><input type="checkbox" id="mcActiva" checked><span></span></span></label>
+    <p class="acc-error" id="mcError" role="alert"></p>
+    <div class="fila-btn">
+      <button class="btn btn-rojo" id="mcBorrar">Eliminar</button>
+      <button class="btn btn-sec" id="mcCancelar">Cancelar</button>
+      <button class="btn btn-pri" id="mcGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="modalToken">
+  <div class="modal-panel modal-ancho" role="dialog" aria-modal="true" aria-labelledby="mtTitulo">
+    <h2 id="mtTitulo">Token de la cámara</h2>
+    <p class="nota-warn">Se muestra <b>una sola vez</b>. Cópialo en el computador del detector. Si lo pierdes, genera otro (el anterior deja de servir).</p>
+    <pre class="cmd" id="mtToken"></pre>
+    <button class="btn btn-sec btn-chico" id="mtCopiarToken">Copiar token</button>
+    <p class="nota">En la terminal del detector (PowerShell):</p>
+    <pre class="cmd" id="mtCmd"></pre>
+    <button class="btn btn-sec btn-chico" id="mtCopiarCmd">Copiar comandos</button>
+    <button class="btn btn-pri" id="mtCerrar">Listo</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/store.js"></script>
+<script src="js/store-supabase.js"></script>
+<script src="js/plano-oscuro.js"></script>
+<script src="js/homografia.js"></script>
+<script src="js/cobertura.js"></script>
+<script>
+// ============================================================
+// PANEL DEL RECINTO (B2B)
+// Mismos datos que la app del conductor: lo que cambia aquí o lo que
+// detecta una cámara se ve al instante en la app, y al revés.
+// ============================================================
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL');
+const hora = (ms) => new Date(ms + (Parkium.ahora() - Date.now())).toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+let db, recinto = null, nivelId = null, vista = 'vivo', plazaSel = null;
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('ver'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('ver'), 2600); }
+
+// Con Supabase solo entran las cuentas de centro_administradores, y cada
+// una ve solo sus recintos (además, la base lo exige con RLS).
+const modoReal = () => db.modo === 'supabase';
+// El mismo selector que en la app: "Soy conductor" lleva al inicio de sesión de la app
+document.querySelectorAll('#acceso .rol-op').forEach(b => b.onclick = () => {
+  if (b.dataset.rol === 'conductor') {
+    try { localStorage.setItem('pk.rolAcceso', 'conductor'); } catch {}
+    location.href = 'index.html?rol=conductor';
+  }
+});
+const misRecintos = () => modoReal() ? ((db.sesion() || {}).centros || []) : null;
+// Sesión abierta que sí administra algún recinto (una de conductor no sirve aquí)
+const sesionAdmin = () => !!db.sesion() && misRecintos().length > 0;
+const puedeVer = (id) => !!db.centro(id) && (!modoReal() || misRecintos().includes(id));
+
+async function iniciar() {
+  db = await Parkium.iniciar();
+  document.body.classList.toggle('modo-real', modoReal());
+  await pintarAcceso();
+  const guardado = Parkium.LS.get('panelRecinto', null);
+  if (guardado && puedeVer(guardado)) { $('#selRecinto').value = guardado; entrar(guardado); }
+  // Llegó desde el inicio de sesión de la app ya identificado y administra un solo recinto: entra directo
+  else if (modoReal() && sesionAdmin() && misRecintos().length === 1 && puedeVer(misRecintos()[0])) entrar(misRecintos()[0]);
+  $('#fAcceso').onsubmit = async (e) => {
+    e.preventDefault();
+    $('#accError').textContent = '';
+    if (modoReal() && !sesionAdmin()) {
+      if (db.sesion()) await db.salir();   // cierra la sesión de conductor para entrar como admin
+      try { await db.entrar($('#accEmail').value, $('#accPass').value.trim()); }   // sin el espacio que trae el copiar y pegar
+      catch (err) { $('#accError').textContent = err.message; return; }
+      if (!misRecintos().length) { await db.salir(); $('#accError').textContent = 'Esta cuenta no administra ningún recinto. Pide acceso a Parkium.'; return; }
+      await pintarAcceso();
+      if (misRecintos().length > 1) return;   // que elija cuál
+    }
+    const id = $('#selRecinto').value;
+    if (puedeVer(id)) entrar(id);
+  };
+  $('#btnSalir').onclick = async () => {
+    Parkium.LS.del('panelRecinto'); recinto = null;
+    if (modoReal()) { await db.salir(); $('#accPass').value = ''; await pintarAcceso(); }
+    $('#app').classList.remove('activo'); $('#acceso').classList.remove('oculto');
+  };
+  document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => ir(b.dataset.vista));
+  db.on('plazas', (cid, ids) => { if (!cid || cid === recinto) pintarVivo(ids); });
+  db.on('reservas', () => { pintarReservas(); pintarStats(); if (vista === 'liquidacion') pintarLiquidacion(); });
+  db.on('detector', () => pintarDetector());
+  db.on('conexion', () => pintarVivo());
+  db.on('camaras', () => { if (vista === 'camaras') { pintarCamaras(); cargarCobertura(); } });
+  if (db.alertas) {
+    db.on('alertas', (cid) => { if (!cid || cid === recinto) cargarAlertas(); });
+    setInterval(() => { if (recinto && !modoReal()) cargarAlertas(); }, 15000);   // en la demo se calculan al momento
+  }
+  db.on('centros', () => { if (vista === 'ajustes') cargarAjustes(); pintarVivo(); });
+  setInterval(() => { $('#reloj').textContent = hora(Date.now()); if (vista === 'camaras') pintarCamaras(); pintarDetector(); }, 1000);
+}
+
+// Selector de recinto: en demo todos; con Supabase solo los de la cuenta
+async function pintarAcceso() {
+  const lista = (await db.centros()).filter(c => puedeVer(c.id));
+  $('#selRecinto').innerHTML = [...new Set(lista.map(c => c.ciudad))].map(ciu =>
+    `<optgroup label="${esc(ciu)}">${lista.filter(c => c.ciudad === ciu).map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</optgroup>`).join('');
+  const conSesion = !modoReal() || sesionAdmin();
+  const otra = modoReal() && db.sesion() && !conSesion ? db.sesion() : null;
+  $('#accAviso').textContent = otra ? `Tienes abierta la sesión de ${otra.email}, que no administra recintos. Al entrar aquí se cerrará también en la app.` : '';
+  $('#campoEmail').classList.toggle('oculto', conSesion); $('#campoPass').classList.toggle('oculto', conSesion);
+  $('#accEmail').required = $('#accPass').required = !conSesion;
+  $('#campoRecinto').classList.toggle('oculto', !conSesion || (modoReal() && lista.length < 2));
+}
+
+function entrar(id) {
+  if (!puedeVer(id)) return;
+  recinto = id; Parkium.LS.set('panelRecinto', id);
+  if (db.enfocar) db.enfocar([id]);   // el panel solo recibe en vivo su recinto
+  const c = db.centro(id);
+  nivelId = c.niveles[0].id;
+  $('#sbNombre').textContent = c.nombre; $('#sbCiudad').textContent = `${c.ciudad}${c.direccion ? ' · ' + c.direccion : ''}`;
+  $('#acceso').classList.add('oculto'); $('#app').classList.add('activo');
+  $('#lnkPantalla').href = 'pantalla.html?centro=' + c.id;
+  ED.nivel = null; marcarSucio(false);
+  $('#detCmd').textContent = `python parkium.py --centro ${c.id} --nivel ${c.niveles[0].nombre} --cam 0`;
+  const det = db.detector(); if (det.url) $('#detUrl').value = det.url;
+  ALERTAS.lista = []; ALERTAS.vistas = null; cargarAlertas();
+  ir(vista);
+}
+
+function ir(v) {
+  if (vista === 'plano' && v !== 'plano' && ED.sucio && !confirm('Hay cambios del plano sin guardar. ¿Salir igual?')) return;
+  vista = v;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('activo', b.dataset.vista === v));
+  document.querySelectorAll('.vista').forEach(s => s.classList.toggle('activa', s.id === 'v-' + v));
+  $('#titulo').textContent = { vivo:'En vivo', alertas:'Alertas', camaras:'Cámaras', reservas:'Reservas', analiticas:'Analíticas y ganancias', liquidacion:'Liquidación mensual', plano:'Plano del estacionamiento', ajustes:'Ajustes' }[v];
+  if (v === 'plano') abrirEditor();
+  if (v === 'vivo') pintarVivo();
+  if (v === 'camaras') { pintarCamaras(); pintarDetector(); cargarCobertura(); }
+  if (v === 'reservas') pintarReservas();
+  if (v === 'ajustes') { cargarAjustes(); setTimeout(abrirMapaRecinto, 50); }
+  if (v === 'analiticas') pintarAnaliticas();
+  if (v === 'alertas') pintarAlertas();
+  if (v === 'liquidacion') pintarLiquidacion();
+}
+
+// ---------------- ALERTAS ----------------
+// Las abre y cierra la base cada minuto (revisar_alertas); aquí se muestran y se marcan como revisadas.
+const ALERTAS = { lista: [], filtro: 'abiertas', vistas: null };
+const hm = (ms) => hora(ms).slice(0, 5);
+const ICONO_ALERTA = { camara: '📷', ocupacion: '🅿️', estadia: '⏱️' };
+async function cargarAlertas() {
+  if (!recinto || !db.alertas) return;
+  const id = recinto;
+  try { const l = await db.alertas(id); if (id !== recinto) return; ALERTAS.lista = l; }
+  catch (e) { console.warn('Alertas:', e.message); return; }
+  const abiertas = ALERTAS.lista.filter(a => !a.resuelta);
+  // Aviso del navegador solo para las urgentes nuevas (no las que ya estaban al entrar)
+  if (ALERTAS.vistas) abiertas.filter(a => a.nivel === 'urgente' && !a.revisada && !ALERTAS.vistas.has(a.id)).forEach(avisarAlerta);
+  ALERTAS.vistas = new Set(abiertas.map(a => a.id));
+  pintarAlertas();
+}
+function avisarAlerta(a) {
+  toast('⚠️ ' + a.mensaje);
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try { new Notification('Parkium · ' + db.centro(recinto).nombre, { body: a.mensaje, icon: 'icons/icon-192.png', tag: 'pk-alerta-' + a.id }); } catch {}
+}
+function pintarAlertas() {
+  const abiertas = ALERTAS.lista.filter(a => !a.resuelta), pendientes = abiertas.filter(a => !a.revisada);
+  const urg = pendientes.filter(a => a.nivel === 'urgente').length;
+  const nav = $('#navAlertas'); nav.hidden = !pendientes.length; nav.textContent = pendientes.length;
+  const banda = $('#bandaAlertas'); banda.hidden = !pendientes.length;
+  if (pendientes.length) {
+    banda.className = 'alerta-banda' + (urg ? '' : ' aviso');
+    banda.innerHTML = `⚠️ ${pendientes.length === 1 ? esc(pendientes[0].mensaje) : `${pendientes.length} alertas sin revisar${urg ? ` · ${urg} urgente${urg > 1 ? 's' : ''}` : ''}`}<span>Ver alertas ›</span>`;
+  }
+  if (vista !== 'alertas') return;
+  const lista = ALERTAS.filtro === 'abiertas' ? abiertas : ALERTAS.lista;
+  $('#btnRevisarTodas').hidden = !pendientes.length;
+  $('#btnNotifAlertas').hidden = !('Notification' in window) || Notification.permission !== 'default';
+  $('#listaAlertas').innerHTML = lista.length ? lista.map(a => `
+    <li class="${a.resuelta ? 'resuelta' : a.nivel}">
+      <div class="ic" aria-hidden="true">${a.resuelta ? '✓' : ICONO_ALERTA[a.tipo] || '⚠️'}</div>
+      <div class="tx"><b>${esc(a.mensaje)}${a.resuelta ? '' : `<span class="et">${a.nivel === 'urgente' ? 'Urgente' : 'Aviso'}</span>`}</b>
+        <small>Desde las ${hm(a.creada)}${a.resuelta ? ` · se resolvió a las ${hm(a.resuelta)}` : a.revisada ? ` · revisada a las ${hm(a.revisada)}` : ''}</small></div>
+      ${!a.resuelta && !a.revisada ? `<button class="btn btn-sec btn-chico" data-revisar="${a.id}">Marcar revisada</button>` : ''}
+    </li>`).join('') : `<li class="vacia">${ALERTAS.filtro === 'abiertas' ? '✓ Todo en orden: no hay alertas abiertas' : 'Sin alertas en las últimas 24 horas'}</li>`;
+  $('#listaAlertas').querySelectorAll('[data-revisar]').forEach(b => b.onclick = () => revisarAlertas([b.dataset.revisar]));
+}
+async function revisarAlertas(ids) {
+  try { for (const id of ids) await db.marcarAlertaRevisada(recinto, isNaN(id) ? id : +id); }
+  catch (e) { toast('⚠️ ' + e.message); }
+  await cargarAlertas();
+}
+document.querySelectorAll('#v-alertas .seg-btn').forEach(b => b.onclick = () => {
+  ALERTAS.filtro = b.dataset.filtro;
+  document.querySelectorAll('#v-alertas .seg-btn').forEach(x => { x.classList.toggle('activo', x === b); x.setAttribute('aria-selected', x === b); });
+  pintarAlertas();
+});
+$('#btnRevisarTodas').onclick = () => revisarAlertas(ALERTAS.lista.filter(a => !a.resuelta && !a.revisada).map(a => String(a.id)));
+$('#btnNotifAlertas').onclick = async () => {
+  const r = await Notification.requestPermission();
+  toast(r === 'granted' ? '✓ Te avisaremos de las alertas urgentes mientras el panel esté abierto' : 'No se activaron los avisos del navegador');
+  pintarAlertas();
+};
+
+// ---------------- EN VIVO ----------------
+function pintarStats() {
+  if (!recinto) return;
+  const r = db.resumen(recinto);
+  const pct = r.total ? Math.round((r.ocupada + r.reservada) / r.total * 100) : 0;
+  $('#sTotal').textContent = r.total; $('#sLibre').textContent = r.libre; $('#sOcupada').textContent = r.ocupada;
+  $('#sReservada').textContent = r.reservada; $('#sPct').textContent = pct + '%';
+  $('#sPct').style.color = pct >= 85 ? '#ff4d6d' : pct >= 60 ? '#ffb020' : '#00c97a';
+  return r;
+}
+function pintarVivo(ids) {
+  if (!recinto) return;
+  const c = db.centro(recinto), r = pintarStats();
+  if (!c.niveles.some(n => n.id === nivelId)) nivelId = c.niveles[0].id;
+  $('#tabsNivel').innerHTML = c.niveles.map(n => `<button class="level-tab${n.id === nivelId ? ' activo' : ''}" data-n="${n.id}">${esc(n.nombre)} <span class="lt">${r.niveles[n.id].libre}</span></button>`).join('');
+  $('#tabsNivel').querySelectorAll('button').forEach(b => b.onclick = () => { nivelId = b.dataset.n; pintarVivo(); });
+  $('#niveles').innerHTML = c.niveles.map(n => {
+    const x = r.niveles[n.id], pc = k => (x.total ? x[k] / x.total * 100 : 0).toFixed(1) + '%';
+    return `<div class="nivel-fila"><b>${esc(n.nombre)}</b><div class="barra" title="Ocupadas, reservadas y libres"><i style="width:${pc('ocupada')};background:#ff4d6d"></i><i style="width:${pc('reservada')};background:#4a9eff"></i><i style="width:${pc('libre')};background:#00c97a55"></i></div><span>${x.libre} / ${x.total}</span></div>`
+      + (x.conteo ? `<div class="nivel-conteo">🚦 Por conteo en el acceso: ${Math.min(x.total, n.conteo_ocupados)} auto${Math.min(x.total, n.conteo_ocupados) === 1 ? '' : 's'} dentro <button class="btn btn-sec btn-chico" data-ajustar="${esc(n.id)}">Ajustar</button></div>` : '');
+  }).join('');
+  const nv = c.niveles.find(n => n.id === nivelId), cont = $('#plano');
+  const sl = cont.scrollLeft, st = cont.scrollTop;
+  if (nv.conteo_ocupados != null) {
+    // Sin detalle por plaza: mostrar el plano sería engañoso (todas se verían libres)
+    const x = r.niveles[nv.id];
+    cont.innerHTML = `<div class="conteo-aviso"><b class="n">${x.libre} libres</b>de ${x.total} plazas en ${esc(nv.nombre)} · ${x.ocupada} auto${x.ocupada === 1 ? '' : 's'} dentro<br>
+      <span class="nota">Este nivel se mide contando los autos que entran y salen por su acceso: se sabe cuántas plazas quedan, no cuáles.</span><br>
+      <button class="btn btn-sec btn-chico" data-ajustar="${esc(nv.id)}" style="margin-top:12px">Ajustar el conteo</button></div>`;
+  } else cont.innerHTML = PlanoOscuro.svg(nv, {
+    anchoPx: cont.clientWidth || 600, pxMin: window.innerWidth <= 760 ? 8 : 0, nombre: c.nombre, estadoDe: db.estadoPlaza,
+    accion: (p, e) => `onclick="abrirPlaza('${p.id}')" tabindex="0" role="button" aria-label="Plaza ${p.codigo}, ${e}. Corregir"`,
+  });
+  cont.scrollLeft = sl; cont.scrollTop = st;
+  pintarEventos();
+  const dem = db.modo === 'demo' && !db.detector().conectado;
+  const con = db.conexion ? db.conexion() : null, caido = con && (con.estado === 'reconectando' || con.estado === 'sin_red');
+  $('#vivoTag').textContent = caido ? 'Reconectando…' : db.detector().conectado ? 'Detector en vivo' : db.modo !== 'demo' ? 'En vivo' : (db.simulacion() ? 'Simulado' : 'Simulador detenido');
+  $('#vivoTag').classList.toggle('demo', dem || caido);
+}
+function pintarEventos() {
+  const evs = db.eventos(recinto, 40);
+  const cod = (id) => { for (const n of db.centro(recinto).niveles) { const p = n.plazas.find(x => x.id === id); if (p) return `${p.codigo} · ${n.nombre}`; } return id; };
+  $('#eventos').innerHTML = evs.length ? evs.map(e => `<li><span class="h">${hora(e.t)}</span><span>${esc(cod(e.plaza_id))} → <span class="e-${e.estado}">${e.estado}</span></span><span class="origen o-${e.origen}">${{ detector:'cámara real', camara:'simulada', manual:'manual' }[e.origen] || e.origen}</span></li>`).join('')
+    : '<li class="vacio" style="display:block">Sin actividad todavía.</li>';
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#plano [role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  if (e.key === 'Escape') $('#modalPlaza').classList.remove('abierto');
+});
+
+function abrirPlaza(id) {
+  plazaSel = id;
+  const c = db.centro(recinto); let p, nv;
+  for (const n of c.niveles) { const x = n.plazas.find(q => q.id === id); if (x) { p = x; nv = n; } }
+  const e = db.estadoPlaza(id);
+  $('#mpTitulo').textContent = `Plaza ${p.codigo} · ${nv.nombre}`;
+  $('#mpSub').textContent = `Estado actual: ${e}. Usa esto si la cámara se equivocó o mientras se calibra; queda registrado como corrección manual.`;
+  $('#modalPlaza').classList.add('abierto');
+  $('#mpLibre').focus();
+}
+$('#mpLibre').onclick = () => corregir('libre');
+$('#mpOcupada').onclick = () => corregir('ocupada');
+$('#mpCerrar').onclick = () => $('#modalPlaza').classList.remove('abierto');
+$('#modalPlaza').onclick = (e) => { if (e.target.id === 'modalPlaza') $('#modalPlaza').classList.remove('abierto'); };
+function corregir(estado) {
+  db.cambiarManual(plazaSel, estado);
+  $('#modalPlaza').classList.remove('abierto');
+  toast(`✓ Plaza marcada como ${estado}`);
+}
+
+// ---------------- CÁMARAS ----------------
+function pintarDetector() {
+  const d = db.detector(), punto = $('#detPunto');
+  punto.className = 'det-punto' + (d.conectado ? ' on' : d.activo && d.error ? ' err' : '');
+  const nav = $('#navDet'); nav.textContent = d.conectado ? 'ON' : 'OFF'; nav.classList.toggle('off', !d.conectado);
+  if (d.conectado) {
+    const c = d.centro && db.centro(d.centro);
+    $('#detTitulo').textContent = 'Detector conectado';
+    $('#detSub').textContent = `${c ? c.nombre : d.centro} · nivel ${d.nivel || '–'} · ${d.zonas} zonas · último dato ${d.ultimo ? Math.round((Date.now() - d.ultimo) / 1000) + ' s' : '–'}${d.centro && d.centro !== recinto ? ' (otro recinto)' : ''}`;
+  } else if (d.activo) {
+    $('#detTitulo').textContent = 'Buscando el detector…';
+    $('#detSub').textContent = d.error || 'Abre parkium.py en el computador de las cámaras.';
+  } else {
+    $('#detTitulo').textContent = 'Desconectado';
+    $('#detSub').textContent = 'Conecta el detector para ver lo que detectan las cámaras reales.';
+  }
+  $('#btnDet').textContent = d.activo ? 'Desconectar' : 'Conectar detector';
+  $('#btnDet').className = 'btn ' + (d.activo ? 'btn-rojo' : 'btn-pri');
+}
+$('#btnDet').onclick = () => {
+  const d = db.detector();
+  if (d.activo) { db.desconectarDetector(); toast('Detector desconectado'); }
+  else { db.conectarDetector($('#detUrl').value.trim() || 'http://127.0.0.1:8765'); toast('Conectando con el detector…'); }
+  pintarDetector();
+};
+function pintarCamaras() {
+  if (!recinto) return;
+  const cams = db.camaras(recinto), c = db.centro(recinto);
+  const nombreNivel = (id) => (c.niveles.find(n => n.id === id) || {}).nombre || 'Todo el recinto';
+  const plazasNivel = (id) => (c.niveles.find(n => n.id === id) || { plazas: [] }).plazas.length;
+  const enLinea = cams.filter(x => x.activa !== false && x.fuente === 'detector').length;
+  const cubiertas = new Set(cams.filter(x => x.activa !== false).flatMap(x => x.plazas && x.plazas.length ? x.plazas.map(p => x.nivel_id + ':' + p) : c.niveles.filter(n => !x.nivel_id || n.id === x.nivel_id).flatMap(n => n.plazas.map(p => n.id + ':' + p.codigo)))).size;
+  const total = c.niveles.reduce((a, n) => a + n.plazas.length, 0);
+  $('#camResumen').innerHTML = `<span><b>${cams.length}</b> cámaras</span>·<span><b>${enLinea}</b> en línea</span>·<span><b>${cubiertas}</b> de ${total} plazas cubiertas</span>`;
+  $('#camLista').innerHTML = cams.length ? cams.map(x => {
+    const hace = x.latido ? Math.round((Date.now() - x.latido) / 1000) : null;
+    const estado = x.activa === false ? ['inactiva', 'Desactivada'] : x.fuente === 'detector' ? ['detector', 'En línea'] : x.fuente === 'simulada' ? ['simulada', 'Simulada'] : hace === null ? ['nunca', 'Sin conectar'] : ['detenida', 'Sin señal'];
+    const cubre = x.tipo === 'acceso' ? (x.linea ? 'cuenta entradas y salidas' : '⚠ falta marcar la línea de conteo')
+      : x.plazas && x.plazas.length ? `${x.plazas.length} plazas` : `todo el nivel (${plazasNivel(x.nivel_id)})`;
+    return `<div class="cam${x.activa === false ? ' inactiva' : ''}"><div class="cam-ico">📷</div><div style="min-width:0"><b>${esc(x.nombre)}</b>
+      <small>${esc(nombreNivel(x.nivel_id))} · ${cubre}${hace === null ? '' : ' · última lectura hace ' + (hace < 120 ? hace + ' s' : Math.round(hace / 60) + ' min')}</small>
+      ${x.descripcion ? `<small>${esc(x.descripcion)}</small>` : ''}</div>
+      <span class="chip chip-${estado[0]}">${estado[1]}</span>
+      <div class="cam-acc"><button class="btn btn-sec" data-cam-mapear="${esc(x.id)}" title="Marcar sus plazas sobre la foto de la cámara">🗺️ Mapear</button><button class="btn btn-sec" data-cam-token="${esc(x.id)}" title="Generar token">🔑</button><button class="btn btn-sec" data-cam-editar="${esc(x.id)}">Editar</button></div></div>`;
+  }).join('') : '<div class="vacio">Este recinto no tiene cámaras. Agrega la primera.</div>';
+  $('#chkSim').checked = db.simulacion();
+  $('#simBox').style.display = db.modo === 'demo' ? '' : 'none';
+}
+// ---------------- editar cámaras ----------------
+let camEditando = null;
+// "A1-A12, B3" → ['A1', …, 'A12', 'B3']
+function expandirPlazas(txt) {
+  const out = [];
+  String(txt || '').toUpperCase().split(/[,;\s]+/).filter(Boolean).forEach(t => {
+    const m = t.match(/^([A-Z]+)-?(\d+)-(?:[A-Z]+)?(\d+)$/);
+    if (m) { const a = +m[2], b = +m[3]; for (let i = Math.min(a, b); i <= Math.max(a, b); i++) out.push(m[1] + i); }
+    else out.push(t.replace('-', ''));
+  });
+  return [...new Set(out)];
+}
+// ['A1'…'A12','B3'] → "A1-A12, B3"
+function comprimirPlazas(l) {
+  const g = {}; (l || []).forEach(c => { const m = c.match(/^([A-Z]+)(\d+)$/); if (m) (g[m[1]] = g[m[1]] || []).push(+m[2]); else (g[c] = g[c] || []); });
+  return Object.entries(g).map(([f, ns]) => {
+    if (!ns.length) return f;
+    ns.sort((a, b) => a - b); const tramos = []; let ini = ns[0], ant = ns[0];
+    ns.slice(1).concat([null]).forEach(n => { if (n === ant + 1) { ant = n; return; } tramos.push(ini === ant ? f + ini : `${f}${ini}-${f}${ant}`); ini = ant = n; });
+    return tramos.join(', ');
+  }).join(', ');
+}
+function notaPlazas() {
+  const c = db.centro(recinto), nv = c.niveles.find(n => n.id === $('#mcNivel').value);
+  const l = expandirPlazas($('#mcPlazas').value);
+  if (!nv) { $('#mcPlazasNota').textContent = 'Cubre todo el recinto.'; return l; }
+  const faltan = l.filter(x => !nv.plazas.some(p => p.codigo === x));
+  $('#mcPlazasNota').textContent = !l.length ? `Cubre todo el nivel ${nv.nombre} (${nv.plazas.length} plazas).`
+    : faltan.length ? `⚠ No existen en ${nv.nombre}: ${faltan.slice(0, 6).join(', ')}${faltan.length > 6 ? '…' : ''}` : `Cubre ${l.length} plazas de ${nv.nombre}.`;
+  return l;
+}
+function abrirCamara(cam) {
+  camEditando = cam || null;
+  const c = db.centro(recinto);
+  $('#mcTitulo').textContent = cam ? 'Editar cámara' : 'Nueva cámara';
+  $('#mcNivel').innerHTML = c.niveles.map(n => `<option value="${esc(n.id)}">${esc(n.nombre)}</option>`).join('') + '<option value="">Todo el recinto</option>';
+  $('#mcNombre').value = cam ? cam.nombre : `Cámara ${db.camaras(recinto).length + 1}`;
+  $('#mcNivel').value = cam ? (cam.nivel_id || '') : (c.niveles[0] || {}).id || '';
+  $('#mcPlazas').value = cam ? comprimirPlazas(cam.plazas) : '';
+  $('#mcTipo').value = cam ? cam.tipo || 'plazas' : 'plazas'; tipoCamara();
+  $('#mcDesc').value = cam ? cam.descripcion || '' : '';
+  $('#mcActiva').checked = cam ? cam.activa !== false : true;
+  $('#mcBorrar').hidden = !cam; $('#mcError').textContent = '';
+  notaPlazas();
+  $('#modalCam').classList.add('abierto'); setTimeout(() => $('#mcNombre').focus(), 50);
+}
+const cerrarCamara = () => $('#modalCam').classList.remove('abierto');
+$('#mcPlazas').oninput = notaPlazas; $('#mcNivel').onchange = () => { notaPlazas(); tipoCamara(); };
+// Cámara de acceso: cuenta los autos que entran y salen de un nivel (para niveles sin cámaras sobre las plazas)
+function tipoCamara() {
+  const acceso = $('#mcTipo').value === 'acceso';
+  $('#mcCampoPlazas').hidden = acceso;
+  $('#mcNivel').querySelector('option[value=""]').disabled = acceso;
+  if (acceso && !$('#mcNivel').value) $('#mcNivel').value = (db.centro(recinto).niveles[0] || {}).id || '';
+  const nv = db.centro(recinto).niveles.find(n => n.id === $('#mcNivel').value);
+  $('#mcTipoNota').textContent = acceso
+    ? `Ponla en la entrada o la rampa de ${nv ? nv.nombre : 'ese nivel'}. Cuenta los autos que entran y salen: se sabrá cuántas plazas quedan libres, pero no cuáles, y ese nivel no aceptará reservas de plaza puntual.`
+    : 'Cada plaza que vea se marca sobre su foto en «🗺️ Mapear».';
+}
+$('#mcTipo').onchange = tipoCamara;
+$('#btnNuevaCam').onclick = () => abrirCamara(null);
+$('#mcCancelar').onclick = cerrarCamara;
+$('#mcGuardar').onclick = async () => {
+  const plazas = notaPlazas();
+  try {
+    const acceso = $('#mcTipo').value === 'acceso';
+    await db.guardarCamara(recinto, { id: camEditando && camEditando.id, nombre: $('#mcNombre').value.trim(), nivel_id: $('#mcNivel').value || null,
+      tipo: acceso ? 'acceso' : 'plazas', plazas: acceso ? [] : plazas, descripcion: $('#mcDesc').value.trim(), activa: $('#mcActiva').checked, ubicacion: camEditando ? camEditando.ubicacion : null });
+    cerrarCamara(); toast(camEditando ? 'Cámara guardada' : 'Cámara agregada. Genera su token con 🔑'); pintarCamaras();
+  } catch (e) { $('#mcError').textContent = e.message; }
+};
+$('#mcBorrar').onclick = async () => {
+  if (!camEditando || !confirm(`¿Eliminar "${camEditando.nombre}"? Su token deja de servir.`)) return;
+  try { await db.borrarCamara(recinto, camEditando.id); cerrarCamara(); toast('Cámara eliminada'); pintarCamaras(); }
+  catch (e) { $('#mcError').textContent = e.message; }
+};
+async function mostrarToken(camId) {
+  if (!confirm('¿Generar un token nuevo para esta cámara? Si tenía uno, el anterior deja de servir.')) return;
+  try {
+    const tok = await db.tokenCamara(camId), cam = db.camaras(recinto).find(x => x.id === camId) || {};
+    const nv = (db.centro(recinto).niveles.find(n => n.id === cam.nivel_id) || {}).nombre || '';
+    $('#mtToken').textContent = tok;
+    $('#mtCmd').textContent = `$env:PARKIUM_SUPABASE_URL = "${(window.PARKIUM_CONFIG || {}).SUPABASE_URL || '<url de supabase>'}"\n$env:PARKIUM_SUPABASE_ANON = "<llave anon>"\n$env:PARKIUM_TOKEN_CAMARA = "${tok}"\npython parkium.py --centro ${recinto}${nv ? ' --nivel ' + nv : ''} --cam 0`;
+    $('#modalToken').classList.add('abierto');
+  } catch (e) { toast('⚠ ' + e.message); }
+}
+const copiar = (t) => navigator.clipboard.writeText(t).then(() => toast('Copiado'), () => toast('No se pudo copiar'));
+$('#mtCopiarToken').onclick = () => copiar($('#mtToken').textContent);
+$('#mtCopiarCmd').onclick = () => copiar($('#mtCmd').textContent);
+$('#mtCerrar').onclick = () => { $('#modalToken').classList.remove('abierto'); $('#mtToken').textContent = ''; };
+$('#camLista').onclick = (e) => {
+  const ed = e.target.closest('[data-cam-editar]'), tk = e.target.closest('[data-cam-token]'), mp = e.target.closest('[data-cam-mapear]');
+  if (mp) abrirMapeo(db.camaras(recinto).find(x => x.id === mp.dataset.camMapear));
+  if (ed) abrirCamara(db.camaras(recinto).find(x => x.id === ed.dataset.camEditar));
+  if (tk) mostrarToken(tk.dataset.camToken);
+};
+
+// ---------------- MAPEO DE CÁMARAS ----------------
+// El admin marca, sobre una foto de lo que ve la cámara, las 4 esquinas de cada plaza.
+// Las coordenadas se guardan de 0 a 1 (no dependen de la resolución) y el detector las
+// descarga con el token de su cámara: la configuración vive en el panel, no en su computador.
+const MAPEO = { cam: null, foto: null, zonas: {}, sel: null, puntos: [], arrastre: null };
+const r4 = (v) => Math.round(v * 10000) / 10000;
+
+async function abrirMapeo(cam) {
+  if (!cam) return;
+  const c = db.centro(recinto);
+  Object.assign(MAPEO, { cam, foto: null, zonas: {}, sel: null, puntos: [], arrastre: null,
+    acceso: cam.tipo === 'acceso', linea: cam.linea ? cam.linea.map(p => [...p]) : [], dentro: cam.dentro ? [...cam.dentro] : null });
+  Object.assign(PROY, { activo: false, plano: [], foto: [], previa: null }); $('#mmProy').hidden = true; $('#mmProyectar').classList.remove('activo');
+  $('#mmTitulo').textContent = cam.tipo === 'acceso' ? `Línea de conteo · ${cam.nombre}` : `Mapear plazas · ${cam.nombre}`;
+  $('#modalMapeo').classList.toggle('modo-linea', cam.tipo === 'acceso');
+  $('#mmGuardar').textContent = cam.tipo === 'acceso' ? 'Guardar línea' : 'Guardar mapeo';
+  $('#mmError').textContent = '';
+  $('#mmNivel').innerHTML = c.niveles.map(n => `<option value="${esc(n.id)}">${esc(n.nombre)}</option>`).join('');
+  $('#mmNivel').value = cam.nivel_id || (c.niveles[0] || {}).id || '';
+  $('#mmNivel').disabled = !!cam.nivel_id;
+  $('#modalMapeo').classList.add('abierto');
+  $('#mmFoto').innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    const [foto, mapeo] = await Promise.all([db.fotoCamara(cam.id), db.mapeoCamara(cam.id)]);
+    MAPEO.foto = foto;
+    (mapeo || []).forEach(z => (MAPEO.zonas[z.plaza_id] = z.poligono));
+  } catch (e) { $('#mmError').textContent = e.message; }
+  siguientePlaza();
+  pintarMapeo();
+}
+const cerrarMapeo = () => { $('#modalMapeo').classList.remove('abierto'); MAPEO.cam = null; };
+const plazasDelNivel = () => ((db.centro(recinto).niveles.find(n => n.id === $('#mmNivel').value) || { plazas: [] }).plazas);
+const codigoDe = (pid) => { for (const n of db.centro(recinto).niveles) { const p = n.plazas.find(x => x.id === pid); if (p) return p.codigo; } return pid; };
+
+// ── Proyección desde el plano ──
+// El admin toca 4 puntos en el plano (en metros) y los mismos 4 en la foto (por ejemplo, las
+// esquinas de una fila de plazas). Con eso se calcula la perspectiva del suelo (homografía) y
+// todas las plazas del nivel se dibujan solas sobre la foto. Después se ajustan a mano si hace falta.
+const PROY = { activo: false, plano: [], foto: [], previa: null };
+const COLOR_PROY = '#3ba7ff';
+function iniciarProyeccion(activar) {
+  Object.assign(PROY, { activo: activar, plano: [], foto: [], previa: null });
+  $('#mmProyectar').classList.toggle('activo', activar);
+  $('#mmProy').hidden = !activar;
+  if (activar) {
+    MAPEO.puntos = [];
+    const nv = db.centro(recinto).niveles.find(n => n.id === $('#mmNivel').value);
+    const ancho = $('#mmFoto').clientWidth || 640;
+    $('#mmPlano').innerHTML = nv ? PlanoOscuro.svg(nv, { anchoPx: ancho, estadoDe: () => 'libre', nombre: db.centro(recinto).nombre }) : '';
+    const svg = $('#mmPlano svg');
+    if (svg) {
+      svg.insertAdjacentHTML('beforeend', '<g id="mmPlanoMarcas"></g>');
+      svg.addEventListener('pointerdown', clicPlano);
+    }
+  }
+  pintarProyeccion(); pintarMapeo();
+}
+function clicPlano(e) {
+  if (!PROY.activo || PROY.previa || PROY.plano.length > PROY.foto.length) return;   // ahora toca marcar en la foto
+  const svg = e.currentTarget, pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  PROY.plano.push([Math.round(pt.x * 100) / 100, Math.round(pt.y * 100) / 100]);
+  pintarProyeccion(); pintarMapeo();
+}
+function clicFotoProyeccion(e) {
+  if (PROY.previa || PROY.foto.length >= PROY.plano.length) return;                     // primero va el plano
+  PROY.foto.push(puntoFoto(e).map(r4));
+  if (PROY.foto.length === 4) {
+    const H = Homografia.calcular(PROY.plano, PROY.foto);
+    if (!H) {
+      $('#mmError').textContent = 'Tres de los puntos están en línea recta. Elige 4 puntos que formen un rectángulo (por ejemplo, las esquinas de una fila).';
+      PROY.plano = []; PROY.foto = [];
+    } else {
+      $('#mmError').textContent = '';
+      PROY.previa = Homografia.proyectarPlazas(H, plazasDelNivel());
+    }
+  }
+  pintarProyeccion(); pintarMapeo();
+}
+function pintarProyeccion() {
+  if (!PROY.activo) return;
+  const n = PROY.plano.length, m = PROY.foto.length;
+  $('#mmProyPaso').textContent = PROY.previa
+    ? `Se proyectaron ${PROY.previa.length} plazas (en azul). Revisa que calcen y aplícalas; después puedes ajustar cada una.`
+    : n === m ? `Punto ${n + 1} de 4: toca un punto en el plano (mejor una esquina de una fila, lejos de las otras).`
+    : `Punto ${n} de 4: ahora toca ese mismo punto en la foto.`;
+  $('#mmProyAplicar').hidden = !(PROY.previa && PROY.previa.length);
+  if (PROY.previa) $('#mmProyAplicar').textContent = `Aplicar ${PROY.previa.length} plazas`;
+  const g = $('#mmPlanoMarcas');
+  if (g) g.innerHTML = PROY.plano.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r=".9" fill="${COLOR_PROY}" stroke="#fff" stroke-width=".2"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="1.1" font-weight="800" fill="#fff" font-family="sans-serif">${i + 1}</text>`).join('');
+}
+$('#mmProyectar').onclick = () => {
+  if (!MAPEO.foto) { $('#mmError').textContent = 'Primero sube la foto de la cámara.'; return; }
+  iniciarProyeccion(!PROY.activo);
+};
+$('#mmProyReiniciar').onclick = () => iniciarProyeccion(true);
+$('#mmProyAplicar').onclick = () => {
+  const reemplaza = PROY.previa.filter(z => MAPEO.zonas[z.plaza_id]).length;
+  if (reemplaza && !confirm(`${reemplaza} de estas plazas ya estaban marcadas. ¿Reemplazarlas por la proyección?`)) return;
+  PROY.previa.forEach(z => (MAPEO.zonas[z.plaza_id] = z.poligono));
+  const n = PROY.previa.length;
+  iniciarProyeccion(false); siguientePlaza(); pintarMapeo();
+  toast(`✓ ${n} plazas proyectadas. Revisa y guarda el mapeo.`);
+};
+
+// Después de marcar una plaza, pasa sola a la siguiente sin marcar (así se mapea una fila de corrido)
+function siguientePlaza() {
+  const sin = plazasDelNivel().find(p => !MAPEO.zonas[p.id]);
+  MAPEO.sel = sin ? sin.id : null; MAPEO.puntos = [];
+}
+
+function pintarMapeo() {
+  const f = MAPEO.foto, cont = $('#mmFoto');
+  const tomada = f && f.tomada ? new Date(f.tomada).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  $('#mmSub').textContent = f ? `Foto ${f.origen === 'detector' ? 'enviada por el detector' : 'subida desde el panel'} · ${tomada}` : 'Esta cámara todavía no tiene foto';
+  if (!f) {
+    cont.innerHTML = `<div class="vacio">Sube una foto de lo que ve esta cámara (una captura de su video).<br>Cuando el detector esté encendido con el token de la cámara, la envía solo.</div>`;
+  } else if (!cont.querySelector('img') || cont.querySelector('img').dataset.src !== String(f.tomada)) {
+    cont.innerHTML = `<img alt="Vista de la cámara" data-src="${f.tomada}" src="${f.url}"><svg viewBox="0 0 ${f.ancho} ${f.alto}" preserveAspectRatio="none" aria-label="Zonas de las plazas"></svg>`;
+    enlazarFoto();
+  }
+  if (f) dibujarZonas();
+  if (MAPEO.acceso) {
+    const nv = db.centro(recinto).niveles.find(n => n.id === MAPEO.cam.nivel_id);
+    $('#mmAyuda').innerHTML = !f ? 'Primero sube la foto de la cámara.'
+      : MAPEO.linea.length < 2 ? `Toca los 2 extremos de la línea que cruzan los autos al entrar a <b>${esc(nv ? nv.nombre : 'el nivel')}</b> (de lado a lado de la entrada o la rampa).`
+      : !MAPEO.dentro ? `Ahora toca el lado de la línea que queda <b>dentro</b> de ${esc(nv ? nv.nombre : 'el nivel')}.`
+      : 'Listo: los autos que crucen hacia la flecha suman, y los que crucen al revés restan. Puedes volver a marcarla.';
+    $('#mmCuenta').textContent = MAPEO.dentro ? 'Línea de conteo marcada' : 'Falta marcar la línea de conteo';
+    $('#mmQuitar').hidden = !MAPEO.linea.length; $('#mmQuitar').textContent = 'Volver a marcar la línea';
+    return;
+  }
+  $('#mmQuitar').textContent = 'Quitar la zona de esta plaza';
+  // Lista de plazas del nivel
+  $('#mmPlazas').innerHTML = plazasDelNivel().map(p =>
+    `<button type="button" role="option" aria-selected="${p.id === MAPEO.sel}" class="${MAPEO.zonas[p.id] ? 'hecha' : ''}${p.id === MAPEO.sel ? ' sel' : ''}" data-pid="${esc(p.id)}">${esc(p.codigo)}</button>`).join('')
+    || '<div class="vacio">Este nivel no tiene plazas en el plano.</div>';
+  const n = Object.keys(MAPEO.zonas).length, enNivel = plazasDelNivel().filter(p => MAPEO.zonas[p.id]).length;
+  $('#mmCuenta').textContent = `${n} plaza${n === 1 ? '' : 's'} marcada${n === 1 ? '' : 's'} en esta cámara (${enNivel} de ${plazasDelNivel().length} en este nivel)`;
+  $('#mmQuitar').hidden = !(MAPEO.sel && MAPEO.zonas[MAPEO.sel]);
+  $('#mmAyuda').innerHTML = PROY.activo ? 'Proyección: marca 4 puntos en el plano (abajo) y los mismos en la foto, alternando. Elige puntos fáciles de reconocer en ambos, como las esquinas de una fila de plazas.'
+    : !f ? 'Primero sube la foto de la cámara.'
+    : !MAPEO.sel ? 'Todas las plazas de este nivel están marcadas. Elige una para corregirla.'
+    : MAPEO.zonas[MAPEO.sel] ? `<b>${esc(codigoDe(MAPEO.sel))}</b>: arrastra sus esquinas para ajustarla.`
+    : `<b>${esc(codigoDe(MAPEO.sel))}</b>: toca sus 4 esquinas en la foto (${MAPEO.puntos.length} de 4). Clic derecho deshace un punto.`;
+}
+
+function dibujarZonas() {
+  const f = MAPEO.foto, svg = $('#mmFoto svg'); if (!svg) return;
+  const W = f.ancho, H = f.alto, k = W / 960;           // grosor de líneas proporcional a la foto
+  if (MAPEO.acceso) { svg.innerHTML = dibujoLinea(W, H, k); return; }
+  const pts = (pol) => pol.map(([x, y]) => `${x * W},${y * H}`).join(' ');
+  let h = '';
+  Object.entries(MAPEO.zonas).forEach(([pid, pol]) => {
+    const sel = pid === MAPEO.sel, cx = pol.reduce((a, p) => a + p[0], 0) / pol.length * W, cy = pol.reduce((a, p) => a + p[1], 0) / pol.length * H;
+    h += `<polygon points="${pts(pol)}" fill="${sel ? '#ff8a20' : '#00c97a'}" fill-opacity=".22" stroke="${sel ? '#ff8a20' : '#00c97a'}" stroke-width="${2 * k}" data-pid="${esc(pid)}" style="cursor:pointer"/>`;
+    h += `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${15 * k}" font-weight="800" fill="#fff" stroke="#000" stroke-width="${3 * k}" paint-order="stroke" pointer-events="none">${esc(codigoDe(pid))}</text>`;
+    if (sel) pol.forEach(([x, y], i) => { h += `<circle cx="${x * W}" cy="${y * H}" r="${7 * k}" fill="#ff8a20" stroke="#fff" stroke-width="${2 * k}" data-vertice="${i}" style="cursor:grab"/>`; });
+  });
+  if (PROY.activo) {
+    (PROY.previa || []).forEach(z => {
+      const cx = z.poligono.reduce((a, p) => a + p[0], 0) / 4 * W, cy = z.poligono.reduce((a, p) => a + p[1], 0) / 4 * H;
+      h += `<polygon points="${pts(z.poligono)}" fill="${COLOR_PROY}" fill-opacity=".18" stroke="${COLOR_PROY}" stroke-width="${2 * k}" stroke-dasharray="${5 * k} ${3 * k}" pointer-events="none"/>`;
+      h += `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${13 * k}" font-weight="800" fill="#fff" stroke="#000" stroke-width="${3 * k}" paint-order="stroke" pointer-events="none">${esc(z.codigo)}</text>`;
+    });
+    PROY.foto.forEach(([x, y], i) => {
+      h += `<circle cx="${x * W}" cy="${y * H}" r="${10 * k}" fill="${COLOR_PROY}" stroke="#fff" stroke-width="${2 * k}"/><text x="${x * W}" y="${y * H}" text-anchor="middle" dominant-baseline="central" font-size="${12 * k}" font-weight="800" fill="#fff" pointer-events="none">${i + 1}</text>`;
+    });
+  }
+  if (MAPEO.puntos.length) {
+    h += `<polyline points="${pts(MAPEO.puntos)}" fill="none" stroke="#ffb020" stroke-width="${2 * k}" stroke-dasharray="${6 * k} ${4 * k}"/>`;
+    MAPEO.puntos.forEach(([x, y]) => { h += `<circle cx="${x * W}" cy="${y * H}" r="${6 * k}" fill="#ffb020" stroke="#000" stroke-width="${k}"/>`; });
+  }
+  svg.innerHTML = h;
+}
+
+// Línea de conteo con una flecha hacia el lado de adentro del nivel
+function dibujoLinea(W, H, k) {
+  const L = MAPEO.linea, d = MAPEO.dentro;
+  let h = '';
+  L.forEach(([x, y]) => { h += `<circle cx="${x * W}" cy="${y * H}" r="${8 * k}" fill="#3ba7ff" stroke="#fff" stroke-width="${2 * k}"/>`; });
+  if (L.length === 2) {
+    const [[x1, y1], [x2, y2]] = L;
+    h += `<line x1="${x1 * W}" y1="${y1 * H}" x2="${x2 * W}" y2="${y2 * H}" stroke="#3ba7ff" stroke-width="${4 * k}" stroke-linecap="round"/>`;
+    if (d) {
+      // Normal a la línea, apuntando hacia "dentro"
+      const mx = (x1 + x2) / 2 * W, my = (y1 + y2) / 2 * H;
+      let nx = -(y2 - y1) * H, ny = (x2 - x1) * W; const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n;
+      if ((d[0] * W - mx) * nx + (d[1] * H - my) * ny < 0) { nx = -nx; ny = -ny; }
+      const largo = 70 * k, px = mx + nx * largo, py = my + ny * largo;
+      h += `<line x1="${mx}" y1="${my}" x2="${px}" y2="${py}" stroke="#00c97a" stroke-width="${4 * k}" stroke-linecap="round"/>`;
+      h += `<polygon points="${px + nx * 14 * k},${py + ny * 14 * k} ${px - ny * 9 * k},${py + nx * 9 * k} ${px + ny * 9 * k},${py - nx * 9 * k}" fill="#00c97a"/>`;
+      h += `<text x="${px + nx * 30 * k}" y="${py + ny * 30 * k}" text-anchor="middle" dominant-baseline="central" font-size="${16 * k}" font-weight="800" fill="#fff" stroke="#000" stroke-width="${3 * k}" paint-order="stroke">ENTRA</text>`;
+    }
+  }
+  return h;
+}
+
+// Coordenadas del puntero en la foto, de 0 a 1
+function puntoFoto(e) {
+  const r = $('#mmFoto svg').getBoundingClientRect();
+  return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+}
+function enlazarFoto() {
+  const svg = $('#mmFoto svg');
+  svg.addEventListener('pointerdown', (e) => {
+    if (PROY.activo) { if (e.button === 0) clicFotoProyeccion(e); return; }
+    if (MAPEO.acceso) {
+      if (e.button !== 0) return;
+      if (MAPEO.linea.length < 2) MAPEO.linea.push(puntoFoto(e).map(r4));
+      else if (!MAPEO.dentro) MAPEO.dentro = puntoFoto(e).map(r4);
+      pintarMapeo(); return;
+    }
+    const v = e.target.closest('[data-vertice]');
+    if (v && MAPEO.sel && MAPEO.zonas[MAPEO.sel]) {
+      MAPEO.arrastre = +v.dataset.vertice; svg.setPointerCapture(e.pointerId); e.preventDefault(); return;
+    }
+    // Tocar una zona ya marcada la selecciona, salvo que se esté marcando una plaza:
+    // las plazas vecinas comparten esquinas y ese clic es un punto de la nueva
+    const zona = e.target.closest('polygon[data-pid]');
+    const marcando = MAPEO.sel && !MAPEO.zonas[MAPEO.sel];
+    if (zona && !marcando) { MAPEO.sel = zona.dataset.pid; MAPEO.puntos = []; pintarMapeo(); return; }
+    if (e.button !== 0 || !MAPEO.sel || MAPEO.zonas[MAPEO.sel]) return;
+    MAPEO.puntos.push(puntoFoto(e).map(r4));
+    if (MAPEO.puntos.length === 4) { MAPEO.zonas[MAPEO.sel] = MAPEO.puntos; siguientePlaza(); }
+    pintarMapeo();
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (MAPEO.arrastre === null) return;
+    MAPEO.zonas[MAPEO.sel][MAPEO.arrastre] = puntoFoto(e).map(r4); dibujarZonas();
+  });
+  svg.addEventListener('pointerup', () => { MAPEO.arrastre = null; });
+  svg.addEventListener('contextmenu', (e) => { e.preventDefault(); if (MAPEO.puntos.length) { MAPEO.puntos.pop(); pintarMapeo(); } });
+}
+$('#mmPlazas').onclick = (e) => {
+  const b = e.target.closest('[data-pid]'); if (!b) return;
+  MAPEO.sel = b.dataset.pid; MAPEO.puntos = []; pintarMapeo();
+};
+$('#mmNivel').onchange = () => { siguientePlaza(); if (PROY.activo) iniciarProyeccion(true); else pintarMapeo(); };
+$('#mmQuitar').onclick = () => {
+  if (MAPEO.acceso) { MAPEO.linea = []; MAPEO.dentro = null; }
+  else { delete MAPEO.zonas[MAPEO.sel]; MAPEO.puntos = []; }
+  pintarMapeo();
+};
+document.addEventListener('keydown', (e) => {
+  if (!$('#modalMapeo').classList.contains('abierto')) return;
+  if (e.key === 'Escape' && MAPEO.puntos.length) { MAPEO.puntos = []; pintarMapeo(); e.stopPropagation(); }
+  else if (e.key === 'Backspace' && MAPEO.puntos.length) { MAPEO.puntos.pop(); pintarMapeo(); e.preventDefault(); }
+}, true);
+
+// Foto subida a mano: se achica a 1280 px de ancho y se guarda como JPEG
+$('#mmArchivo').onchange = async (e) => {
+  const archivo = e.target.files[0]; e.target.value = '';
+  if (!archivo || !MAPEO.cam) return;
+  $('#mmError').textContent = '';
+  try {
+    const bmp = await createImageBitmap(archivo);
+    const esc_ = Math.min(1, 1280 / bmp.width), cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * esc_); cv.height = Math.round(bmp.height * esc_);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const imagen = cv.toDataURL('image/jpeg', 0.82).split(',')[1];
+    if (Object.keys(MAPEO.zonas).length && MAPEO.foto && Math.abs(cv.width / cv.height - MAPEO.foto.ancho / MAPEO.foto.alto) > 0.02
+        && !confirm('La foto nueva tiene otra proporción: las zonas marcadas pueden quedar corridas. ¿Seguir?')) return;
+    await db.guardarFotoCamara(MAPEO.cam.id, { imagen, ancho: cv.width, alto: cv.height });
+    MAPEO.foto = await db.fotoCamara(MAPEO.cam.id);
+    toast('✓ Foto de la cámara guardada');
+    pintarMapeo();
+  } catch (err) { $('#mmError').textContent = err.message || 'No se pudo leer la imagen.'; }
+};
+$('#mmCancelar').onclick = cerrarMapeo;
+$('#mmGuardar').onclick = async () => {
+  const zonas = Object.entries(MAPEO.zonas).map(([plaza_id, poligono]) => ({ plaza_id, poligono }));
+  $('#mmGuardar').disabled = true;
+  try {
+    if (MAPEO.acceso) {
+      if (MAPEO.linea.length < 2 || !MAPEO.dentro) throw new Error('Marca los 2 extremos de la línea y el lado de adentro.');
+      await db.guardarLineaCamara(recinto, MAPEO.cam.id, MAPEO.linea, MAPEO.dentro);
+      cerrarMapeo(); pintarCamaras(); toast('✓ Línea de conteo guardada. El detector la descarga sola.');
+      return;
+    }
+    const n = await db.guardarMapeoCamara(recinto, MAPEO.cam.id, zonas);
+    cerrarMapeo(); pintarCamaras();
+    toast(`✓ Mapeo guardado: ${n} plaza${n === 1 ? '' : 's'}. El detector lo descarga solo.`);
+  } catch (e) { $('#mmError').textContent = e.message; }
+  finally { $('#mmGuardar').disabled = false; }
+};
+
+// Corrección manual del conteo (p. ej. al abrir, con el nivel vacío)
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ajustar]'); if (!b || !recinto) return;
+  const nv = db.centro(recinto).niveles.find(n => n.id === b.dataset.ajustar); if (!nv) return;
+  const v = prompt(`¿Cuántos autos hay ahora en ${nv.nombre}? (0 a ${nv.plazas.length})`, String(nv.conteo_ocupados ?? 0));
+  if (v === null) return;
+  try { await db.ajustarConteo(recinto, nv.id, Math.round(+v)); toast(`✓ Conteo de ${nv.nombre} ajustado a ${Math.round(+v)}`); pintarVivo(); }
+  catch (err) { toast('⚠️ ' + err.message); }
+});
+
+// ---------------- COBERTURA ----------------
+// Con el mapeo de todas las cámaras se colorea el plano: qué plazas se ven bien, regular, mal o
+// nada, y dónde convendría poner cámaras. Sirve al recinto para decidir, y a Parkium para cotizar.
+const COB = { nivel: null, datos: null };
+const COLOR_COB = { doble: '#00c97a', buena: '#7fe0b8', regular: '#ffb020', mala: '#ff6b3d', sin: '#3a4d6e', conteo: '#4a9eff' };
+const TEXTO_COB = { doble: 'vista por 2 o más cámaras', buena: 'bien vista', regular: 'se ve chica (regular)', mala: 'se ve muy lejos (mal)', sin: 'ninguna cámara la ve', conteo: 'el nivel se cuenta en su acceso (se sabe cuántas libres, no cuáles)' };
+async function cargarCobertura() {
+  if (!recinto || !db.mapeosCentro) return;
+  const id = recinto;
+  try {
+    const mapeos = await db.mapeosCentro(id);
+    if (id !== recinto) return;
+    COB.datos = Cobertura.calcular(db.centro(id).niveles, mapeos, db.camaras(id));
+  } catch (e) { $('#cobResumen').innerHTML = `<div>No se pudo calcular la cobertura: ${esc(e.message)}</div>`; return; }
+  pintarCobertura();
+}
+function pintarCobertura() {
+  if (!COB.datos || vista !== 'camaras') return;
+  const c = db.centro(recinto);
+  if (!c.niveles.some(n => n.id === COB.nivel)) COB.nivel = (c.niveles[0] || {}).id;
+  const nv = c.niveles.find(n => n.id === COB.nivel), r = COB.datos.niveles.find(n => n.id === COB.nivel);
+  if (!nv || !r) { $('#cobPlano').innerHTML = '<div class="vacio">Este recinto no tiene plano todavía.</div>'; return; }
+  $('#cobTabs').innerHTML = c.niveles.map(n => {
+    const x = COB.datos.niveles.find(y => y.id === n.id), bien = x ? x.doble + x.buena + x.conteo : 0;
+    return `<button class="level-tab${n.id === COB.nivel ? ' activo' : ''}" data-cob="${esc(n.id)}">${esc(n.nombre)} <span class="lt">${x && x.total ? Math.round(bien / x.total * 100) : 0}%</span></button>`;
+  }).join('');
+  const bien = r.doble + r.buena + r.conteo;
+  $('#cobResumen').innerHTML = `<div class="cob-pct"><b>${r.total ? Math.round(bien / r.total * 100) : 0}%</b>con disponibilidad</div>`
+    + [['doble', 'con 2+ cámaras'], ['buena', 'bien vistas'], ['regular', 'regulares'], ['mala', 'mal vistas'], ['conteo', 'por conteo'], ['sin', 'sin cámara']].filter(([k]) => k !== 'conteo' || r.conteo)
+      .map(([k, t]) => `<div><b style="color:${k === 'sin' ? '#8aa0c0' : COLOR_COB[k]}">${r[k]}</b>${t}</div>`).join('');
+  // Plano con una capa de color por plaza y las cámaras sugeridas
+  const ancho = Math.max(320, $('#cobPlano').clientWidth || 900);
+  $('#cobPlano').innerHTML = PlanoOscuro.svg(nv, { anchoPx: ancho, estadoDe: () => 'libre', nombre: c.nombre });
+  const svg = $('#cobPlano svg');
+  let capa = '<g class="cob-capa">';
+  nv.plazas.forEach(p => {
+    const d = COB.datos.plazas[p.id], giro = p.ang ? ` transform="rotate(${p.ang} ${p.x + p.w / 2} ${p.y + p.h / 2})"` : '';
+    const quien = d.camaras.length ? ' · ' + d.camaras.map(k => `${k.nombre} (${k.calidad})`).join(', ') : '';
+    capa += `<rect x="${p.x + .1}" y="${p.y + .1}" width="${p.w - .2}" height="${p.h - .2}" rx=".25" fill="${COLOR_COB[d.cobertura]}" fill-opacity=".82"${giro}><title>${esc(p.codigo)}: ${TEXTO_COB[d.cobertura]}${esc(quien)}</title></rect>`;
+    capa += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2}" text-anchor="middle" dominant-baseline="central" font-size=".7" font-weight="800" fill="#0b1424" font-family="sans-serif" pointer-events="none"${giro}>${esc(p.codigo)}</text>`;
+  });
+  r.zonas.forEach(z => {
+    const [x1, y1, x2, y2] = z.caja;
+    capa += `<rect x="${x1 - .4}" y="${y1 - .4}" width="${x2 - x1 + .8}" height="${y2 - y1 + .8}" fill="none" stroke="#ff8a20" stroke-width=".25" stroke-dasharray=".8 .5" rx=".6" pointer-events="none"/>`;
+    z.posiciones.forEach(([x, y]) => {
+      capa += `<g pointer-events="none"><circle cx="${x}" cy="${y}" r="1.5" fill="#ff8a20" stroke="#fff" stroke-width=".2"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="1.5">📷</text></g>`;
+    });
+  });
+  svg.insertAdjacentHTML('beforeend', capa + '</g>');
+  // Sugerencias en palabras
+  const sinMapeo = db.camaras(recinto).filter(k => k.activa !== false && !(k.plazas && k.plazas.length) && (!k.nivel_id || k.nivel_id === nv.id));
+  $('#cobSug').innerHTML = (r.zonas.length ? r.zonas.map(z => {
+    const filas = z.filas.length > 1 ? `Filas ${z.filas.join(', ')}` : `Fila ${z.filas[0] || ''}`;
+    return `<div class="cob-sug"><span aria-hidden="true">📷</span><div><b>${filas}: ${z.cantidad} plaza${z.cantidad === 1 ? '' : 's'} sin buena cobertura</b> (${esc(z.desde)} a ${esc(z.hasta)})
+      <small>Sugerencia: ${z.camarasSugeridas} cámara${z.camarasSugeridas === 1 ? '' : 's'} en altura en el pasillo, mirando ${z.filas.length > 1 ? 'a ambas filas' : 'a la fila'} (marcada${z.camarasSugeridas === 1 ? '' : 's'} en el plano). Una cámara ve bien unos 30 m de fila.</small></div></div>`;
+  }).join('') : '<div class="cob-sug ok"><span aria-hidden="true">✓</span><div><b>Todas las plazas de este nivel se ven bien.</b></div></div>')
+    + sinMapeo.map(k => `<div class="cob-sug"><span aria-hidden="true">🗺️</span><div><b>${esc(k.nombre)} todavía no tiene plazas mapeadas.</b><small>Mientras no se mapee, no aporta cobertura. Usa «🗺️ Mapear» en la lista de cámaras.</small></div></div>`).join('');
+}
+$('#cobTabs').onclick = (e) => { const b = e.target.closest('[data-cob]'); if (b) { COB.nivel = b.dataset.cob; pintarCobertura(); } };
+
+// ---------------- ANALÍTICAS ----------------
+let anPeriodo = 1, anDatos = null;
+function rangoPeriodo(p) {
+  const fin = Date.now(), d = new Date();
+  if (p === 'mes') return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), fin];
+  if (p === 1) { d.setHours(0, 0, 0, 0); return [d.getTime(), fin]; }
+  return [fin - p * 864e5, fin];
+}
+const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+async function pintarAnaliticas() {
+  if (!recinto || vista !== 'analiticas') return;
+  const [desde, hasta] = rangoPeriodo(anPeriodo);
+  try { anDatos = await db.analitica(recinto, desde, hasta); }
+  catch (e) { $('#anKpis').innerHTML = `<div class="vacio" style="grid-column:1/-1">No se pudieron cargar las analíticas: ${esc(e.message)}</div>`; return; }
+  const a = anDatos, c = db.centro(recinto);
+  $('#anNota').textContent = a.simulada ? 'Modo demo: ocupación simulada' : '';
+  const kpi = (v, l, sub, cls = '') => `<div class="an-kpi ${cls}"><div class="v">${v}</div><div class="l">${l}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+  $('#anKpis').innerHTML = [
+    kpi(clp(a.ingresos), 'Ingresos', `Adelantos ${clp(a.ingresos_adelantos)} · saldos ${clp(a.ingresos_saldos)}`),
+    kpi(clp(a.ganancia_recinto ?? a.cobrado_estadias), 'Ganancia del recinto', `Cobrado por estadías ${clp(a.cobrado_estadias)} − cargo Parkium por reserva ${clp(a.cargo_parkium || 0)}`, 'destacado'),
+    kpi(a.reservas.toLocaleString('es-CL'), 'Reservas', `${a.reservas_pagadas} pagadas · ticket promedio ${clp(a.ticket_promedio)}`),
+    kpi(pct(a.no_show, a.reservas_pagadas) + '%', 'No llegaron (no-show)', `${a.no_show} reservas pagadas que vencieron. El adelanto queda para el recinto.`),
+    kpi((a.minutos_promedio || 0) + ' min', 'Estadía promedio', a.llegada_promedio_min ? `Llegan ${a.llegada_promedio_min} min después de pagar` : ''),
+    kpi((a.ocupacion_promedio || 0) + '%', 'Ocupación promedio', `Peak ${a.ocupacion_pico || 0}%${c.tarifa_min ? '' : ' · recinto gratuito'}`),
+    kpi(a.canceladas_reembolso.toLocaleString('es-CL'), 'Cancelaciones con devolución', 'Dentro de los primeros 5 minutos'),
+    kpi(clp(a.reservas_pagadas ? a.ingresos / a.reservas_pagadas : 0), 'Ingreso por reserva', 'Promedio de lo pagado por cada reserva'),
+  ].join('');
+  graficoBarras('#anDias', (a.por_dia || []).map(d => ({ etiqueta: d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7), valor: d.ingresos, tip: `<b>${clp(d.ingresos)}</b><small>${d.dia.split('-').reverse().join('-')} · ${d.reservas} reservas</small>` })), clp, 'Sin pagos en este período.');
+  graficoBarras('#anHoras', (a.por_hora || []).map(h => ({ etiqueta: String(h.hora).padStart(2, '0'), valor: h.pct, tip: `<b>${h.pct}% ocupado</b><small>${String(h.hora).padStart(2, '0')}:00 · peak ${h.pico}% · libres ~${100 - h.pct}%</small>` })), (v) => v + '%', 'Aún no hay historial de ocupación (se guarda cada 10 minutos).', 100);
+  const ET = { finalizada: 'Terminadas', expirada: 'No llegaron', cancelada: 'Canceladas', activa: 'Estacionados', confirmada: 'En camino', pendiente_pago: 'Esperando pago' };
+  const est = Object.entries(a.por_estado || {}).sort((x, y) => y[1] - x[1]);
+  $('#anEstados').innerHTML = est.length ? `<div class="an-est">${est.map(([k, n]) => `<div class="an-est-fila"><span>${ET[k] || k}</span><div class="tr"><i style="width:${pct(n, a.reservas)}%"></i></div><b>${n}</b></div>`).join('')}</div>` : '<div class="vacio">Sin reservas en este período.</div>';
+  $('#anTop').innerHTML = (a.top_plazas || []).length ? a.top_plazas.map(t => `<tr><td><b>${esc(t.codigo)}</b></td><td>${esc(t.nivel)}</td><td>${t.n}</td></tr>`).join('') : '<tr><td colspan="3" class="vacio">Sin reservas en este período.</td></tr>';
+}
+// Barras simples de una serie: barras finas con punta redondeada, eje recesivo y tooltip al pasar
+function graficoBarras(sel, datos, fmt, vacio, max) {
+  const el = $(sel);
+  if (!datos.length) { el.innerHTML = `<div class="vacio">${vacio}</div>`; return; }
+  const W = 560, H = 220, iz = 46, ab = 24, ar = 10, n = datos.length;
+  const tope = max || Math.max(...datos.map(d => d.valor)) * 1.1 || 1;
+  const paso = (W - iz - 8) / n, ancho = Math.max(3, Math.min(28, paso - 4));
+  const y = (v) => H - ab - ((H - ab - ar) * v) / tope;
+  const marcas = [0, tope / 2, tope].map(v => `<line class="eje" x1="${iz}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${iz - 6}" y="${y(v) + 3}" text-anchor="end">${fmt(Math.round(v))}</text>`).join('');
+  const cada = Math.ceil(n / 12);
+  const barras = datos.map((d, i) => {
+    const x = iz + i * paso + (paso - ancho) / 2, top = y(d.valor), alto = Math.max(0, H - ab - top);
+    return `<g data-tip="${i}"><rect class="barra-h" x="${iz + i * paso}" y="${ar}" width="${paso}" height="${H - ab - ar}"/>
+      <path class="barra" d="M${x},${H - ab} V${top + Math.min(4, alto)} q0,-4 4,-4 h${ancho - 8} q4,0 4,4 V${H - ab} Z"/>
+      ${i % cada === 0 ? `<text x="${x + ancho / 2}" y="${H - 8}" text-anchor="middle">${esc(d.etiqueta)}</text>` : ''}</g>`;
+  }).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.closest('.card').querySelector('.card-cab b').textContent)}">${marcas}${barras}</svg>`;
+  const tip = $('#anTip');
+  el.querySelector('svg').onmousemove = (e) => {
+    const g = e.target.closest('[data-tip]'); if (!g) { tip.hidden = true; return; }
+    tip.innerHTML = datos[+g.dataset.tip].tip; tip.hidden = false;
+    tip.style.left = Math.min(innerWidth - 200, e.clientX + 14) + 'px'; tip.style.top = (e.clientY - 46) + 'px';
+  };
+  el.querySelector('svg').onmouseleave = () => { tip.hidden = true; };
+}
+document.querySelectorAll('.an-per').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.an-per').forEach(x => x.classList.toggle('activo', x === b));
+  anPeriodo = b.dataset.dias === 'mes' ? 'mes' : +b.dataset.dias; pintarAnaliticas();
+});
+$('#anCsv').onclick = () => {
+  if (!anDatos) return;
+  const a = anDatos, filas = [['Recinto', db.centro(recinto).nombre], ['Desde', new Date(a.desde).toLocaleString('es-CL')], ['Hasta', new Date(a.hasta).toLocaleString('es-CL')], [],
+    ['Ingresos', a.ingresos], ['Adelantos', a.ingresos_adelantos], ['Saldos', a.ingresos_saldos], ['Cobrado por estadías', a.cobrado_estadias],
+    ['Cargo Parkium por reserva pagada', -(a.cargo_parkium || 0)], ['Ganancia del recinto', a.ganancia_recinto ?? a.cobrado_estadias], ['Reservas', a.reservas], ['Reservas pagadas', a.reservas_pagadas],
+    ['No-show', a.no_show], ['Estadía promedio (min)', a.minutos_promedio], ['Ocupación promedio (%)', a.ocupacion_promedio], [],
+    ['Día', 'Ingresos', 'Reservas'], ...(a.por_dia || []).map(d => [d.dia, d.ingresos, d.reservas]), [],
+    ['Hora', 'Ocupación promedio (%)', 'Peak (%)'], ...(a.por_hora || []).map(h => [h.hora + ':00', h.pct, h.pico])];
+  const csv = '\ufeff' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const l = document.createElement('a'); l.href = url; l.download = `parkium-${recinto}-analiticas.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+// ---------------- LIQUIDACIÓN MENSUAL ----------------
+// Lo que Parkium cobró para el recinto en el mes, menos reembolsos y el cargo por reserva pagada: el neto que se le transfiere.
+// La mantención mensual se factura aparte (modelo 2.1).
+let liqDatos = null;
+const NOMBRE_MES = (m) => { const [a, n] = m.split('-').map(Number); const t = new Date(a, n - 1, 1).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
+function llenarMeses() {
+  const sel = $('#liqMes'); if (sel.options.length) return;
+  const hoy = new Date(Parkium.ahora());
+  for (let i = 0; i < 12; i++) {
+    const f = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1), m = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`;
+    sel.add(new Option(NOMBRE_MES(m) + (i === 0 ? ' (en curso)' : ''), m));
+  }
+  // Por defecto, el último mes cerrado (lo que se liquida)
+  sel.selectedIndex = 1;
+  sel.onchange = pintarLiquidacion;
+}
+async function pintarLiquidacion() {
+  if (!recinto || vista !== 'liquidacion') return;
+  llenarMeses();
+  const mes = $('#liqMes').value, id = recinto;
+  try { liqDatos = await db.liquidacion(id, mes); }
+  catch (e) { $('#liqCuentas').innerHTML = `<div class="vacio">No se pudo calcular la liquidación: ${esc(e.message)}</div>`; return; }
+  if (id !== recinto) return;
+  const l = liqDatos, fecha = (t) => new Date(t).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' });
+  $('#liqTitulo').textContent = `Liquidación ${NOMBRE_MES(mes).toLowerCase()}`;
+  $('#liqSub').textContent = `${l.centro || db.centro(recinto).nombre} · ${l.pagos} pagos · ${l.reservas_cobradas} reservas cobradas`;
+  $('#liqEstado').textContent = l.en_curso ? 'Mes en curso · cifras provisorias' : 'Mes cerrado';
+  $('#liqEstado').className = 'liq-estado' + (l.en_curso ? ' curso' : '');
+  $('#liqNota').textContent = db.modo === 'demo' ? 'Modo demo: solo los pagos hechos en este navegador' : '';
+  const fila = (t, sub, m, cls = '') => `<div class="liq-fila ${cls}"><div>${t}${sub ? `<small>${sub}</small>` : ''}</div><span class="m">${m}</span></div>`;
+  $('#liqCuentas').innerHTML =
+    fila('Cobrado para el recinto', `Adelantos ${clp(l.cobrado_adelantos)} · saldos al salir ${clp(l.cobrado_saldos)}`, clp(l.cobrado)) +
+    fila('Reembolsos a conductores', 'Cancelaciones dentro de los primeros 5 minutos', '− ' + clp(l.reembolsos), 'resta') +
+    fila('Cargo Parkium por reserva pagada', `${clp(l.cargo_por_reserva ?? 100)} por cada reserva pagada y no reembolsada`, '− ' + clp(l.cargo_parkium || 0), 'resta') +
+    fila('<b>Neto a transferir al recinto</b>', l.en_curso ? 'Puede cambiar hasta que termine el mes' : `Total cobrado por Transbank: ${clp(l.cobrado_transbank)}`, clp(l.neto), 'total') +
+    fila('Mantención mensual Parkium', 'Soporte, servidor y monitoreo · se factura aparte', clp(l.mantencion ?? 150000), 'info');
+  $('#liqDias').innerHTML = l.por_dia.length ? l.por_dia.map(d => `<tr><td>${d.dia.split('-').reverse().join('-')}</td><td class="num">${d.pagos}</td><td class="num">${clp(d.cobrado)}</td><td class="num">${d.reembolsos ? '− ' + clp(d.reembolsos) : '–'}</td><td class="num">${d.cargo_parkium ? '− ' + clp(d.cargo_parkium) : '–'}</td><td class="num"><b>${clp(d.neto)}</b></td></tr>`).join('')
+    + `<tr><td><b>Total</b></td><td class="num"><b>${l.pagos}</b></td><td class="num"><b>${clp(l.cobrado)}</b></td><td class="num"><b>${l.reembolsos ? '− ' + clp(l.reembolsos) : '–'}</b></td><td class="num"><b>${l.cargo_parkium ? '− ' + clp(l.cargo_parkium) : '–'}</b></td><td class="num"><b>${clp(l.neto)}</b></td></tr>`
+    : '<tr><td colspan="6" class="vacio">Sin pagos en este mes.</td></tr>';
+  $('#liqDetalleNota').textContent = `${l.detalle.length} movimientos`;
+  $('#liqDetalle').innerHTML = l.detalle.map(p => `<tr><td>${fecha(p.fecha)} ${hm(+new Date(p.fecha))}</td><td>${esc(String(p.reserva).slice(0, 8))}</td><td>${esc(p.plaza || '–')}</td><td>${p.tipo === 'saldo' ? 'Saldo' : 'Adelanto'}</td><td>${p.metodo === 'oneclick' ? 'Oneclick' : 'Webpay'}</td><td>${esc(p.autorizacion || '–')}</td>`
+    + `<td class="${p.estado === 'anulado' ? 'anulado' : ''}">${p.estado === 'anulado' ? `Reembolsado ${p.anulado_en ? fecha(p.anulado_en) : ''}` : 'Aprobado'}</td><td class="num">${clp(p.monto)}</td><td class="num">${clp(p.recinto)}</td></tr>`).join('')
+    || '<tr><td colspan="9" class="vacio">Sin pagos en este mes.</td></tr>';
+}
+$('#liqCsv').onclick = () => {
+  if (!liqDatos) return;
+  const l = liqDatos, filas = [['Liquidación Parkium'], ['Recinto', l.centro || db.centro(recinto).nombre], ['Mes', l.mes], ['Estado', l.en_curso ? 'En curso (provisoria)' : 'Cerrado'], [],
+    ['Cobrado para el recinto', l.cobrado], ['  Adelantos', l.cobrado_adelantos], ['  Saldos', l.cobrado_saldos], ['Reembolsos', -l.reembolsos],
+    ['Cargo Parkium por reserva pagada', -(l.cargo_parkium || 0)], ['Neto a transferir', l.neto], [], ['Mantención mensual (se factura aparte)', l.mantencion ?? 150000], ['Total cobrado por Transbank', l.cobrado_transbank],
+    ['Pagos', l.pagos], ['Reservas cobradas', l.reservas_cobradas], [],
+    ['Día', 'Pagos', 'Cobrado', 'Reembolsos', 'Cargo Parkium', 'Neto'], ...l.por_dia.map(d => [d.dia, d.pagos, d.cobrado, -d.reembolsos, -(d.cargo_parkium || 0), d.neto]), [],
+    ['Fecha', 'Reserva', 'Plaza', 'Tipo', 'Medio', 'Autorización', 'Estado', 'Anulado el', 'Pagado', 'Al recinto', 'Cargo Parkium'],
+    ...l.detalle.map(p => [new Date(p.fecha).toLocaleString('es-CL'), p.reserva, p.plaza || '', p.tipo, p.metodo, p.autorizacion || '', p.estado, p.anulado_en ? new Date(p.anulado_en).toLocaleString('es-CL') : '', p.monto, p.recinto, p.parkium || 0])];
+  const csv = '\ufeff' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = `parkium-${recinto}-liquidacion-${l.mes}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('#liqImprimir').onclick = () => {
+  const caja = $('#liqDetalleCaja'), abierta = caja.open;
+  caja.open = true; window.print(); caja.open = abierta;
+};
+$('#chkSim').onchange = (e) => { db.simulacion(e.target.checked); toast(e.target.checked ? 'Simulador encendido' : 'Simulador detenido'); pintarCamaras(); };
+
+// ---------------- RESERVAS ----------------
+async function pintarReservas() {
+  if (!recinto) return;
+  const rs = await db.reservasCentro(recinto);
+  const enCamino = rs.filter(r => r.estado === 'confirmada').length, est = rs.filter(r => r.estado === 'activa').length;
+  $('#navRes').textContent = enCamino + est;
+  if (vista !== 'reservas') return;
+  const cobrado = rs.reduce((a, r) => a + (r.estado === 'finalizada' ? Math.max(r.total || 0, r.adelanto) : (r.pago && !r.reembolso ? r.adelanto : 0)), 0);
+  $('#rEnCamino').textContent = enCamino; $('#rEstacionados').textContent = est; $('#rTotal').textContent = rs.length; $('#rCobrado').textContent = clp(cobrado);
+  const ET = { pendiente_pago:'Esperando pago', confirmada:'En camino', activa:'Estacionado', finalizada:'Terminada', cancelada:'Cancelada', expirada:'Venció' };
+  $('#tablaRes').innerHTML = rs.length ? rs.map(r => `<tr><td>${hora(r.creada).slice(0, 5)}</td><td><b>${esc(r.codigo)}</b> · ${esc(r.nivel)}</td><td>${esc(r.usuario.replace(/(.{2}).*(@.*)/, '$1•••$2'))}</td><td><span class="badge b-${r.estado}">${ET[r.estado] || r.estado}</span></td><td>${r.pago ? clp(r.adelanto) + (r.reembolso ? ' (devuelto)' : '') : '—'}</td><td>${r.estado === 'finalizada' ? clp(r.total) + ' · ' + r.minutos + ' min' : '—'}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="vacio">Todavía no hay reservas en este recinto.</td></tr>';
+}
+
+// ---------------- UBICACIÓN EN EL MAPA ----------------
+// El admin dibuja la forma del estacionamiento y sus entradas; la app guía al conductor hasta la entrada de autos.
+const MAPA = { mapa: null, capa: null, modo: null, contorno: [], entradas: [], sucio: false, centro: null };
+function abrirMapaRecinto() {
+  const c = db.centro(recinto); if (!c || !window.L) return;
+  if (!MAPA.mapa) {
+    MAPA.mapa = L.map('mapaRecinto', { zoomControl: true, attributionControl: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(MAPA.mapa);
+    MAPA.capa = L.layerGroup().addTo(MAPA.mapa);
+    MAPA.mapa.on('click', (e) => {
+      const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+      if (MAPA.modo === 'contorno') MAPA.contorno.push(p);
+      else if (MAPA.modo === 'vehicular' || MAPA.modo === 'peatonal') {
+        const nombre = (prompt(MAPA.modo === 'vehicular' ? 'Nombre de la entrada de autos (ej: Acceso Av. San Miguel):' : 'Nombre del acceso peatonal:', '') || '').trim();
+        MAPA.entradas.push({ nombre, lat: p[0], lng: p[1], tipo: MAPA.modo });
+        modoMapa(null);
+      } else return;
+      MAPA.sucio = true; pintarMapaRecinto();
+    });
+  }
+  if (MAPA.centro !== c.id || !MAPA.sucio) {
+    MAPA.centro = c.id;
+    MAPA.contorno = Array.isArray(c.contorno) ? c.contorno.map(x => [...x]) : [];
+    MAPA.entradas = Array.isArray(c.entradas) ? c.entradas.map(x => ({ ...x })) : [];
+    MAPA.sucio = false;
+    MAPA.mapa.setView([c.lat, c.lng], 18);
+  }
+  setTimeout(() => MAPA.mapa.invalidateSize(), 60);
+  pintarMapaRecinto();
+}
+function pintarMapaRecinto() {
+  const c = db.centro(recinto); MAPA.capa.clearLayers();
+  L.circleMarker([c.lat, c.lng], { radius: 4, color: '#8aa0c0', weight: 1 }).bindTooltip('Punto del recinto').addTo(MAPA.capa);
+  if (MAPA.contorno.length) (MAPA.contorno.length > 2 ? L.polygon : L.polyline)(MAPA.contorno, { color: '#4a9eff', weight: 2, fillOpacity: .15, dashArray: MAPA.modo === 'contorno' ? '4 4' : null }).addTo(MAPA.capa);
+  MAPA.contorno.forEach(p => L.circleMarker(p, { radius: 4, color: '#4a9eff', fillOpacity: 1 }).addTo(MAPA.capa));
+  MAPA.entradas.forEach((e, i) => {
+    const veh = e.tipo !== 'peatonal';
+    L.marker([e.lat, e.lng], { icon: L.divIcon({ className: '', html: `<div class="entrada-mapa ${veh ? 'veh' : 'pea'}">${veh ? '➜' : '🚶'}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      .bindTooltip(`${veh ? 'Entrada de autos' : 'Acceso peatonal'}${e.nombre ? ': ' + esc(e.nombre) : ''} · toca para borrar`)
+      .on('click', () => { if (confirm('¿Borrar esta entrada?')) { MAPA.entradas.splice(i, 1); MAPA.sucio = true; pintarMapaRecinto(); } })
+      .addTo(MAPA.capa);
+  });
+  $('#mapaAyuda').textContent = MAPA.modo === 'contorno' ? `Toca cada esquina del estacionamiento (${MAPA.contorno.length} puntos). Cuando termines, toca «Terminar».`
+    : MAPA.modo ? 'Toca en el mapa dónde está el acceso.' : `${MAPA.contorno.length > 2 ? 'Contorno listo' : 'Sin contorno'} · ${MAPA.entradas.filter(e => e.tipo !== 'peatonal').length} entradas de autos · ${MAPA.entradas.filter(e => e.tipo === 'peatonal').length} accesos peatonales${MAPA.sucio ? ' · ● sin guardar' : ''}`;
+}
+function modoMapa(m) {
+  MAPA.modo = MAPA.modo === m ? null : m;
+  if (MAPA.modo === 'contorno') MAPA.contorno = [];
+  document.querySelectorAll('[data-mapa]').forEach(b => {
+    b.classList.toggle('activo', b.dataset.mapa === MAPA.modo);
+    if (b.dataset.mapa === 'contorno') b.textContent = MAPA.modo === 'contorno' ? '✓ Terminar contorno' : '⬠ Dibujar contorno';
+  });
+  pintarMapaRecinto();
+}
+document.querySelectorAll('[data-mapa]').forEach(b => b.onclick = () => modoMapa(b.dataset.mapa));
+$('#mapaLimpiar').onclick = () => { if (!confirm('¿Borrar el contorno y todas las entradas?')) return; MAPA.contorno = []; MAPA.entradas = []; MAPA.sucio = true; modoMapa(null); };
+$('#mapaGuardar').onclick = async () => {
+  if (MAPA.modo === 'contorno') modoMapa(null);
+  if (MAPA.contorno.length && MAPA.contorno.length < 3) { toast('⚠️ El contorno necesita al menos 3 esquinas'); return; }
+  try {
+    await db.guardarCentro(recinto, { contorno: MAPA.contorno.length ? MAPA.contorno : null, entradas: MAPA.entradas });
+    MAPA.sucio = false; pintarMapaRecinto(); toast('✓ Ubicación guardada · ya se ve en la app');
+  } catch (e) { toast('⚠️ ' + e.message); }
+};
+
+// ---------------- AJUSTES ----------------
+function cargarAjustes() {
+  const c = db.centro(recinto);
+  $('#aTarifa').value = c.tarifa_min; $('#aAdelanto').value = c.adelanto; $('#aAbre').value = c.apertura; $('#aCierra').value = c.cierre;
+  $('#aReservable').checked = !!c.reservable; $('#aTechado').checked = !!c.techado;
+  const cfg = { ocupacion: 90, sin_senal_min: 10, horas_max: 8, ...(c.alertas_config || {}) };
+  $('#alOcup').value = cfg.ocupacion; $('#alSenal').value = cfg.sin_senal_min; $('#alHoras').value = cfg.horas_max;
+}
+$('#fAlertas').onsubmit = async (e) => {
+  e.preventDefault();
+  const cfg = { ocupacion: Math.round(+$('#alOcup').value), sin_senal_min: Math.round(+$('#alSenal').value), horas_max: Math.round(+$('#alHoras').value) };
+  try { await db.guardarCentro(recinto, { alertas_config: cfg }); }
+  catch (err) { toast('⚠️ ' + err.message); return; }
+  toast('✓ Umbrales guardados'); cargarAlertas();
+};
+$('#fAjustes').onsubmit = async (e) => {
+  e.preventDefault();
+  const tarifa = Math.max(0, Math.round(+$('#aTarifa').value || 0)), adelanto = Math.max(0, Math.round(+$('#aAdelanto').value || 0));
+  if ($('#aAbre').value >= $('#aCierra').value) { toast('⚠️ La hora de cierre debe ser después de la de apertura'); return; }
+  try { await db.guardarCentro(recinto, { tarifa_min: tarifa, adelanto, apertura: $('#aAbre').value, cierre: $('#aCierra').value, reservable: $('#aReservable').checked, techado: $('#aTechado').checked }); }
+  catch (err) { toast('⚠️ ' + err.message); return; }
+  toast('✓ Cambios guardados · ya se ven en la app');
+};
+
+// ---------------- EDITOR DEL PLANO ----------------
+// El administrador dibuja su estacionamiento nivel por nivel, en metros.
+// Los códigos de plaza (A4, B12…) son los mismos que usa el detector de cámaras.
+const ED = { nivel: null, sel: new Set(), sucio: false, arrastre: null, pend: false };
+const PLAZA_W = 2.5, PLAZA_H = 5, PASO = 0.5;
+const snap = (v) => Math.round(v / PASO) * PASO;
+const nuevoId = () => Math.random().toString(36).slice(2, 8);
+const copia = (o) => JSON.parse(JSON.stringify(o));
+const TAM_EL = { pasillo:[24,6], rampa:[5,16], entrada:[1.5,6], salida:[1.5,6], ascensor:[3,4.5], escalera:[2.8,4.5], columna:[.6,.6], bloque:[10,6] };
+const NOMBRE_EL = { pasillo:'Pasillo', rampa:'Rampa', entrada:'Entrada', salida:'Salida', ascensor:'Ascensor', escalera:'Escalera', columna:'Columna', bloque:'Bloque (sin estacionamiento)' };
+const ANGULOS = [[0, 'Recta (90°)'], [30, 'Diagonal 60° →'], [45, 'Diagonal 45° →'], [-30, 'Diagonal 60° ←'], [-45, 'Diagonal 45° ←']];
+
+function abrirEditor(nivelId) {
+  const c = db.centro(recinto);
+  const n = c.niveles.find(x => x.id === (nivelId || (ED.nivel && ED.nivel.id))) || c.niveles[0];
+  ED.nivel = copia(n); ED.sel.clear(); marcarSucio(false);
+  pintarEditor();
+}
+function marcarSucio(v) {
+  ED.sucio = v;
+  $('#edEstado').innerHTML = v ? '<span class="ed-dirty">● Cambios sin guardar</span>' : 'Guardado';
+  $('#navPlano').hidden = !v;
+}
+function itemDe(id) { return ED.nivel.plazas.find(p => p.id === id) || ED.nivel.elementos.find(e => e.id === id); }
+function esPlaza(id) { return ED.nivel.plazas.some(p => p.id === id); }
+
+function pintarEditor() {
+  const c = db.centro(recinto), nv = ED.nivel;
+  $('#edTabs').innerHTML = c.niveles.map(n => `<button class="level-tab${n.id === nv.id ? ' activo' : ''}" data-n="${n.id}">${esc(n.nombre)}</button>`).join('')
+    + (c.niveles.some(n => n.id === nv.id) ? '' : `<button class="level-tab activo">${esc(nv.nombre)} (nuevo)</button>`);
+  $('#edTabs').querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    if (b.dataset.n === nv.id) return;
+    if (ED.sucio && !confirm('Hay cambios sin guardar en este nivel. ¿Descartarlos?')) return;
+    abrirEditor(b.dataset.n);
+  });
+  dibujarEditor(); pintarProps();
+}
+
+function dibujarEditor() {
+  const cont = $('#edPlano'), nv = ED.nivel;
+  const sl = cont.scrollLeft, st = cont.scrollTop;
+  let html = PlanoOscuro.svg(nv, { anchoPx: cont.clientWidth || 700, pxMin: 9, nombre: 'Editor', estadoDe: () => 'libre', fondo: true,
+    accion: (p) => `data-pid="${p.id}"` });
+  // Capa del editor: zonas de toque de los elementos y marco de la selección
+  let capa = '<g class="ed-capa">';
+  nv.elementos.forEach(e => {
+    const s = ED.sel.has(e.id);
+    capa += `<rect data-eid="${e.id}" x="${e.x}" y="${e.y}" width="${Math.max(e.w, .6)}" height="${Math.max(e.h, .6)}" fill="${s ? '#4a9eff22' : 'transparent'}" stroke="${s ? '#4a9eff' : '#4a9eff33'}" stroke-width=".12" stroke-dasharray="${s ? 'none' : '.5 .4'}"/>`;
+  });
+  nv.plazas.filter(p => ED.sel.has(p.id)).forEach(p => {
+    capa += `<rect x="${p.x - .1}" y="${p.y - .1}" width="${p.w + .2}" height="${p.h + .2}" fill="none" stroke="#ff8a20" stroke-width=".22" rx=".2" pointer-events="none"/>`;
+  });
+  // Cámaras del nivel: el ícono se arrastra a su lugar; la elegida marca las plazas que cubre
+  camarasNivel().forEach(cam => {
+    const u = cam.ubicacion; if (!u) return;
+    const sel = ED.cam === cam.id;
+    if (sel) nv.plazas.filter(p => !cam.plazas || !cam.plazas.length || cam.plazas.includes(p.codigo))
+      .forEach(p => { capa += `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="#4a9eff33" stroke="#4a9eff" stroke-width=".1" pointer-events="none"/>`; });
+    capa += `<g data-cid="${esc(cam.id)}" style="cursor:grab"><circle cx="${u.x}" cy="${u.y}" r="1.3" fill="${sel ? '#4a9eff' : '#0c1628'}" stroke="#4a9eff" stroke-width=".18"/>
+      <text x="${u.x}" y="${u.y + .05}" text-anchor="middle" dominant-baseline="middle" font-size="1.2">📷</text>
+      <text x="${u.x}" y="${u.y + 2.3}" text-anchor="middle" fill="#8aa0c0" font-size=".7" font-weight="700" font-family="sans-serif">${esc(cam.nombre.slice(0, 22))}</text></g>`;
+  });
+  capa += '</g>';
+  // Las plazas quedan encima para poder elegirlas aunque estén sobre un pasillo
+  html = html.replace('</svg>', capa + '</svg>');
+  const i = html.indexOf('<g class="lot-spot"');
+  if (i > 0) { const capaIni = html.indexOf('<g class="ed-capa">'); const plazas = html.slice(i, capaIni); html = html.slice(0, i) + html.slice(capaIni, html.lastIndexOf('</svg>')) + plazas + '</svg>'; }
+  // Las cámaras, siempre arriba de todo (para poder arrastrarlas)
+  const camIni = html.indexOf('<g data-cid=');
+  if (camIni > 0) { const camFin = html.indexOf('</g>', html.lastIndexOf('<g data-cid=')) + 4; const cams = html.slice(camIni, camFin); html = html.slice(0, camIni) + html.slice(camFin, html.lastIndexOf('</svg>')) + cams + '</svg>'; }
+  cont.innerHTML = html;
+  cont.scrollLeft = sl; cont.scrollTop = st;
+}
+function redibujar() { if (ED.pend) return; ED.pend = true; requestAnimationFrame(() => { ED.pend = false; dibujarEditor(); }); }
+
+function puntoSvg(ev) {
+  const svg = $('#edPlano svg'); if (!svg) return { x: 0, y: 0 };
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function camarasNivel() { return recinto && ED.nivel ? db.camaras(recinto).filter(c => c.nivel_id === ED.nivel.id) : []; }
+$('#edPlano').addEventListener('pointerdown', (ev) => {
+  const ct = ev.target.closest('[data-cid]');
+  if (ct) {
+    const cam = camarasNivel().find(c => c.id === ct.dataset.cid); if (!cam) return;
+    ED.cam = cam.id; ED.sel.clear();
+    ED.camArrastre = { cam, u: { ...cam.ubicacion }, movio: false };
+    ev.preventDefault(); dibujarEditor(); pintarProps(); return;
+  }
+  ED.cam = null;
+  const t = ev.target.closest('[data-pid],[data-eid]');
+  if (!t) { if (!ev.shiftKey) { ED.sel.clear(); dibujarEditor(); pintarProps(); } return; }
+  const id = t.dataset.pid || t.dataset.eid;
+  if (ev.shiftKey) { ED.sel.has(id) ? ED.sel.delete(id) : ED.sel.add(id); }
+  else if (!ED.sel.has(id)) { ED.sel.clear(); ED.sel.add(id); }
+  const p0 = puntoSvg(ev);
+  ED.arrastre = { x: p0.x, y: p0.y, orig: [...ED.sel].map(i => { const it = itemDe(i); return { it, x: it.x, y: it.y }; }), movio: false };
+  ev.preventDefault();
+  dibujarEditor(); pintarProps();
+});
+window.addEventListener('pointermove', (ev) => {
+  if (ED.camArrastre) {
+    const p = puntoSvg(ev), ca = ED.camArrastre;
+    ca.cam.ubicacion = { ...ca.u, x: snap(p.x), y: snap(p.y) }; ca.movio = true; redibujar(); return;
+  }
+  const a = ED.arrastre; if (!a) return;
+  const p = puntoSvg(ev), dx = snap(p.x - a.x), dy = snap(p.y - a.y);
+  if (!dx && !dy && !a.movio) return;
+  a.movio = true;
+  a.orig.forEach(o => { o.it.x = o.x + dx; o.it.y = o.y + dy; });
+  redibujar();
+});
+window.addEventListener('pointerup', async () => {
+  const ca = ED.camArrastre; ED.camArrastre = null;
+  if (ca && ca.movio) {   // la ubicación de la cámara se guarda al soltarla (no espera "Guardar plano")
+    try { await db.guardarCamara(recinto, { ...ca.cam, ubicacion: ca.cam.ubicacion }); toast('📷 Cámara ubicada'); }
+    catch (e) { toast('⚠️ ' + e.message); }
+    dibujarEditor(); pintarProps();
+  }
+  if (ED.arrastre && ED.arrastre.movio) { marcarSucio(true); pintarProps(); }
+  ED.arrastre = null;
+});
+document.addEventListener('keydown', (e) => {
+  if (vista !== 'plano' || !ED.nivel || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && ED.sel.size) { e.preventDefault(); borrarSel(); }
+  const d = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[e.key];
+  if (d && ED.sel.size) {
+    e.preventDefault(); const k = e.shiftKey ? PLAZA_W : PASO;
+    ED.sel.forEach(id => { const it = itemDe(id); it.x = snap(it.x + d[0] * k); it.y = snap(it.y + d[1] * k); });
+    marcarSucio(true); dibujarEditor(); pintarProps();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && ED.sel.size) { e.preventDefault(); duplicarSel(); }
+});
+
+// Lugar libre para lo nuevo: bajo lo último dibujado (o arriba a la izquierda)
+function lugarLibre(h) {
+  const nv = ED.nivel, fondo = Math.max(0, ...nv.plazas.map(p => p.y + p.h), ...nv.elementos.filter(e => e.tipo !== 'columna').map(e => e.y + e.h));
+  return { x: 1.5, y: fondo + h <= nv.alto ? snap(fondo + .5) : 1.5 };
+}
+function siguienteLetra() {
+  const usadas = new Set(ED.nivel.plazas.map(p => (p.codigo.match(/^[A-Z]+/) || [''])[0]));
+  for (const l of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!usadas.has(l)) return l;
+  return 'Z';
+}
+function agregar(tipo) {
+  const nv = ED.nivel; ED.sel.clear();
+  if (tipo === 'fila') {
+    const letra = (prompt('Letra de la fila (ej: A):', siguienteLetra()) || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+    if (!letra) return;
+    const n = parseInt(prompt('¿Cuántas plazas tiene la fila?', '12'), 10);
+    if (!(n > 0 && n <= 80)) { toast('⚠️ Escribe un número entre 1 y 80'); return; }
+    const abre = confirm('¿El pasillo queda ABAJO de esta fila?\nAceptar = abajo · Cancelar = arriba') ? 's' : 'n';
+    const { x, y } = lugarLibre(PLAZA_H);
+    let creadas = 0;
+    for (let i = 1; i <= n; i++) {
+      const codigo = letra + i, id = `${nv.id}-${codigo}`;
+      if (nv.plazas.some(p => p.id === id)) continue;
+      nv.plazas.push({ id, codigo, tipo:'normal', x: x + (i - 1) * PLAZA_W, y, w: PLAZA_W, h: PLAZA_H, abre });
+      ED.sel.add(id); creadas++;
+    }
+    toast(creadas ? `✓ Fila ${letra} con ${creadas} plazas · arrástrala a su lugar` : '⚠️ Esas plazas ya existen');
+  } else {
+    const [w, h] = TAM_EL[tipo];
+    const pos = tipo === 'entrada' || tipo === 'salida' ? { x: 0, y: lugarLibre(h).y } : lugarLibre(h);
+    const e = { id: `${nv.id}-${tipo}-${nuevoId()}`, tipo, x: pos.x, y: pos.y, w, h };
+    if (tipo === 'pasillo') e.sentido = 'este';
+    if (tipo === 'rampa') e.label = 'Rampa';
+    if (tipo === 'entrada' || tipo === 'salida') e.label = NOMBRE_EL[tipo];
+    if (tipo === 'bloque') e.label = 'Locales';
+    nv.elementos.push(e); ED.sel.add(e.id);
+  }
+  marcarSucio(true); dibujarEditor(); pintarProps();
+}
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => agregar(b.dataset.add));
+// Foto aérea o plano del recinto como fondo del nivel, para calcar encima
+$('#edFondoArchivo').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  toast('Subiendo imagen…');
+  try {
+    const url = await db.subirFondo(recinto, ED.nivel.id, f);
+    ED.nivel.fondo = { url, opacidad: .45, x: 0, y: 0, ancho: ED.nivel.ancho };
+    ED.sel.clear(); marcarSucio(true); dibujarEditor(); pintarProps();
+    toast('🖼 Listo: ajusta el ancho y la transparencia, y calca encima');
+  } catch (err) { toast('⚠️ ' + err.message); }
+};
+
+function borrarSel() {
+  const nv = ED.nivel;
+  nv.plazas = nv.plazas.filter(p => !ED.sel.has(p.id));
+  nv.elementos = nv.elementos.filter(e => !ED.sel.has(e.id));
+  ED.sel.clear(); marcarSucio(true); dibujarEditor(); pintarProps();
+}
+function duplicarSel() {
+  const nv = ED.nivel, nuevos = new Set();
+  ED.sel.forEach(id => {
+    const it = copia(itemDe(id)); it.y = snap(it.y + (esPlaza(id) ? PLAZA_H + 6 : it.h + .5));
+    if (esPlaza(id)) {
+      const m = it.codigo.match(/^([A-Z]+)(\d+)$/);
+      let num = m ? +m[2] : 1, letra = m ? m[1] : 'X';
+      while (nv.plazas.some(p => p.codigo === letra + num)) num++;
+      it.codigo = letra + num; it.id = `${nv.id}-${it.codigo}`; nv.plazas.push(it);
+    } else { it.id = `${nv.id}-${it.tipo}-${nuevoId()}`; nv.elementos.push(it); }
+    nuevos.add(it.id);
+  });
+  ED.sel = nuevos; marcarSucio(true); dibujarEditor(); pintarProps();
+}
+// Renumera las plazas elegidas de izquierda a derecha con una letra
+function renumerar() {
+  const letra = (prompt('Letra para estas plazas:', siguienteLetra()) || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  if (!letra) return;
+  const nv = ED.nivel, elegidas = nv.plazas.filter(p => ED.sel.has(p.id)).sort((a, b) => a.x - b.x || a.y - b.y);
+  const otras = new Set(nv.plazas.filter(p => !ED.sel.has(p.id)).map(p => p.codigo));
+  if (elegidas.some((_, i) => otras.has(letra + (i + 1)))) { toast(`⚠️ Ya existen plazas ${letra}… en este nivel`); return; }
+  ED.sel.clear();
+  elegidas.forEach((p, i) => { p.codigo = letra + (i + 1); p.id = `${nv.id}-${p.codigo}`; ED.sel.add(p.id); });
+  marcarSucio(true); dibujarEditor(); pintarProps();
+}
+
+function pintarProps() {
+  const box = $('#edProps'), nv = ED.nivel, ids = [...ED.sel];
+  const total = `<p class="nota">${nv.plazas.length} plazas · ${nv.elementos.length} elementos · ${nv.ancho} × ${nv.alto} m</p>`;
+  if (!ids.length) {
+    $('#edPropTit').textContent = `Nivel ${nv.nombre}`;
+    box.innerHTML = `
+      <div class="campo"><label for="pNom">Nombre del nivel</label><input id="pNom" value="${esc(nv.nombre)}" maxlength="20"></div>
+      <div class="dos"><div class="campo"><label for="pAn">Ancho (m)</label><input id="pAn" type="number" min="10" max="400" step=".5" value="${nv.ancho}"></div>
+      <div class="campo"><label for="pAl">Largo (m)</label><input id="pAl" type="number" min="10" max="400" step=".5" value="${nv.alto}"></div></div>
+      ${total}
+      <p class="nota">Toca una plaza o un elemento para editarlo. Para empezar un nivel nuevo, agrega filas de plazas, pasillos y la entrada con la barra de arriba.</p>
+      ${nv.fondo && nv.fondo.url ? `<div class="ed-sub">Foto de fondo</div>
+        <div class="campo"><label for="pFOp">Transparencia</label><input id="pFOp" type="range" min=".1" max="1" step=".05" value="${nv.fondo.opacidad ?? .45}"></div>
+        <div class="dos"><div class="campo"><label for="pFAn">Ancho de la imagen (m)</label><input id="pFAn" type="number" min="5" step=".5" value="${nv.fondo.ancho || nv.ancho}"></div>
+        <div class="campo"><label for="pFX">Mover (x, y en m)</label><input id="pFX" value="${nv.fondo.x || 0}, ${nv.fondo.y || 0}"></div></div>
+        <p class="nota">Ajusta el ancho hasta que una plaza de la foto mida lo mismo que una del plano (2,5 m).</p>
+        <button class="btn btn-sec btn-chico" id="pFQuitar">Quitar foto de fondo</button>` : '<p class="nota">💡 Con «🖼 Foto de fondo» puedes subir una foto aérea o el plano del recinto y calcar las plazas encima.</p>'}
+      <div class="ed-sub">Cámaras de este nivel</div>
+      ${camarasNivel().map(c => `<div class="ed-cam"><span>📷 ${esc(c.nombre)}</span>${c.ubicacion ? '<small>en el plano</small>' : `<button class="btn btn-sec btn-chico" data-ubicar="${esc(c.id)}">Poner en el plano</button>`}</div>`).join('') || '<p class="nota">No hay cámaras en este nivel. Agrégalas en «Cámaras».</p>'}
+      ${db.centro(recinto).niveles.length > 1 && db.centro(recinto).niveles.some(n => n.id === nv.id) ? '<button class="btn btn-rojo btn-chico" id="pBorrarNivel">Eliminar este nivel</button>' : ''}`;
+    $('#pNom').oninput = (e) => { nv.nombre = e.target.value.trim() || nv.nombre; marcarSucio(true); };
+    const fo = $('#pFOp'); fo && (fo.oninput = (e) => { nv.fondo.opacidad = +e.target.value; marcarSucio(true); redibujar(); });
+    const fa = $('#pFAn'); fa && (fa.onchange = (e) => { nv.fondo.ancho = Math.max(5, +e.target.value); marcarSucio(true); dibujarEditor(); });
+    const fx = $('#pFX'); fx && (fx.onchange = (e) => { const [a, b] = e.target.value.split(',').map(v => +v || 0); nv.fondo.x = a; nv.fondo.y = b; marcarSucio(true); dibujarEditor(); });
+    const fq = $('#pFQuitar'); fq && (fq.onclick = () => { nv.fondo = null; marcarSucio(true); dibujarEditor(); pintarProps(); });
+    box.querySelectorAll('[data-ubicar]').forEach(b => b.onclick = async () => {
+      const cam = camarasNivel().find(c => c.id === b.dataset.ubicar);
+      try { await db.guardarCamara(recinto, { ...cam, ubicacion: { x: snap(nv.ancho / 2), y: snap(nv.alto / 2), angulo: 0 } }); ED.cam = cam.id; toast('📷 Arrástrala a su lugar'); }
+      catch (e) { toast('⚠️ ' + e.message); }
+      dibujarEditor(); pintarProps();
+    });
+    $('#pAn').onchange = (e) => { nv.ancho = Math.max(10, snap(+e.target.value)); marcarSucio(true); dibujarEditor(); pintarProps(); };
+    $('#pAl').onchange = (e) => { nv.alto = Math.max(10, snap(+e.target.value)); marcarSucio(true); dibujarEditor(); pintarProps(); };
+    const bb = $('#pBorrarNivel');
+    bb && (bb.onclick = async () => {
+      if (!confirm(`¿Eliminar el nivel ${nv.nombre} con sus ${nv.plazas.length} plazas?`)) return;
+      try { await db.borrarNivel(recinto, nv.id); } catch (e) { toast('⚠️ ' + e.message); return; }
+      toast('Nivel eliminado'); abrirEditor();
+    });
+    return;
+  }
+  if (ids.length > 1) {
+    const np = ids.filter(esPlaza).length;
+    $('#edPropTit').textContent = `${ids.length} elegidos`;
+    box.innerHTML = `<p class="nota">${np} plazas y ${ids.length - np} elementos. Arrástralos juntos o muévelos con las flechas (Shift = una plaza).</p>
+      ${np ? `<div class="campo"><label for="pAngs">Ángulo de las plazas</label><select id="pAngs"><option value="">— elegir —</option>${ANGULOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>` : ''}
+      <div class="acciones">${np ? '<button class="btn btn-sec btn-chico" id="pRenum">Renumerar fila</button>' : ''}
+      <button class="btn btn-sec btn-chico" id="pDup">Duplicar</button><button class="btn btn-rojo btn-chico" id="pDel">Eliminar</button></div>${total}`;
+    const r = $('#pRenum'); r && (r.onclick = renumerar);
+    const ag = $('#pAngs'); ag && (ag.onchange = (e) => {
+      if (e.target.value === '') return;
+      // En diagonal cada plaza ocupa más pasillo (ancho / cos del ángulo): la fila se reacomoda para que no se monten
+      const ang = +e.target.value, paso = PLAZA_W / Math.cos(ang * Math.PI / 180);
+      const filas = {};
+      nv.plazas.filter(p => ED.sel.has(p.id)).forEach(p => { p.ang = ang; (filas[p.y] = filas[p.y] || []).push(p); });
+      Object.values(filas).forEach(f => { f.sort((a, b) => a.x - b.x); const x0 = f[0].x; f.forEach((p, i) => { p.x = Math.round((x0 + i * paso) * 100) / 100; }); });
+      const fuera = nv.plazas.some(p => ED.sel.has(p.id) && p.x + p.w > nv.ancho);
+      if (fuera) toast('⚠️ La fila quedó más larga que el nivel: quita plazas o agranda el ancho del nivel');
+      marcarSucio(true); dibujarEditor();
+    });
+  } else if (esPlaza(ids[0])) {
+    const p = itemDe(ids[0]);
+    $('#edPropTit').textContent = `Plaza ${p.codigo}`;
+    box.innerHTML = `
+      <div class="campo"><label for="pCod">Código (el mismo que usa la cámara)</label><input id="pCod" value="${esc(p.codigo)}" maxlength="6"></div>
+      <div class="campo"><label for="pTipo">Tipo</label><select id="pTipo">${[['normal','Estándar'],['discapacidad','♿ Accesible'],['electrico','⚡ Carga eléctrica'],['familiar','👶 Familiar'],['moto','🏍️ Moto']].map(([v, t]) => `<option value="${v}"${p.tipo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="campo"><label for="pAng">Ángulo</label><select id="pAng">${ANGULOS.map(([v, t]) => `<option value="${v}"${(p.ang || 0) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="campo"><label for="pAbre">El pasillo queda</label><select id="pAbre"><option value="s"${p.abre !== 'n' ? ' selected' : ''}>Abajo de la plaza</option><option value="n"${p.abre === 'n' ? ' selected' : ''}>Arriba de la plaza</option></select></div>
+      <p class="nota">Posición: ${p.x} m, ${p.y} m</p>
+      <div class="acciones"><button class="btn btn-sec btn-chico" id="pDup">Duplicar</button><button class="btn btn-rojo btn-chico" id="pDel">Eliminar</button></div>`;
+    $('#pCod').onchange = (e) => {
+      const m = /^\s*([A-Za-z]+)\s*-?\s*0*(\d+)\s*$/.exec(e.target.value);
+      const cod = m ? m[1].toUpperCase() + parseInt(m[2], 10) : '';
+      if (!cod) { toast('⚠️ Usa letra + número, ej: A4'); e.target.value = p.codigo; return; }
+      if (cod !== p.codigo && nv.plazas.some(x => x.codigo === cod)) { toast(`⚠️ Ya existe la plaza ${cod}`); e.target.value = p.codigo; return; }
+      ED.sel.delete(p.id); p.codigo = cod; p.id = `${nv.id}-${cod}`; ED.sel.add(p.id);
+      marcarSucio(true); dibujarEditor(); pintarProps();
+    };
+    $('#pTipo').onchange = (e) => {
+      p.tipo = e.target.value;
+      if (p.tipo === 'moto') { p.w = 1.25; p.h = 2.5; } else if (p.w < PLAZA_W) { p.w = PLAZA_W; p.h = PLAZA_H; }
+      marcarSucio(true); dibujarEditor();
+    };
+    $('#pAbre').onchange = (e) => { p.abre = e.target.value; marcarSucio(true); dibujarEditor(); };
+    $('#pAng').onchange = (e) => { p.ang = +e.target.value; marcarSucio(true); dibujarEditor(); };
+  } else {
+    const el = itemDe(ids[0]);
+    $('#edPropTit').textContent = NOMBRE_EL[el.tipo] || el.tipo;
+    box.innerHTML = `
+      <div class="dos"><div class="campo"><label for="pW">Ancho (m)</label><input id="pW" type="number" min=".5" step=".5" value="${el.w}"></div>
+      <div class="campo"><label for="pH">Largo (m)</label><input id="pH" type="number" min=".5" step=".5" value="${el.h}"></div></div>
+      ${el.tipo === 'pasillo' ? `<div class="campo"><label for="pSen">Sentido del tránsito</label><select id="pSen"><option value="este"${el.sentido !== 'oeste' ? ' selected' : ''}>Hacia la derecha ▶</option><option value="oeste"${el.sentido === 'oeste' ? ' selected' : ''}>Hacia la izquierda ◀</option></select></div>` : ''}
+      ${el.tipo === 'bloque' ? `<div class="campo"><label for="pLab">Qué hay ahí</label><input id="pLab" value="${esc(el.label || '')}" maxlength="24" placeholder="Locales, jardín, muro…"></div>` : ''}
+      ${el.tipo === 'rampa' ? `<div class="campo"><label for="pLab">Texto de la rampa</label><input id="pLab" value="${esc(el.label || '')}" maxlength="24"></div>` : ''}
+      <p class="nota">Posición: ${el.x} m, ${el.y} m</p>
+      <div class="acciones"><button class="btn btn-sec btn-chico" id="pDup">Duplicar</button><button class="btn btn-rojo btn-chico" id="pDel">Eliminar</button></div>`;
+    $('#pW').onchange = (e) => { el.w = Math.max(.5, snap(+e.target.value)); marcarSucio(true); dibujarEditor(); };
+    $('#pH').onchange = (e) => { el.h = Math.max(.5, snap(+e.target.value)); marcarSucio(true); dibujarEditor(); };
+    const sen = $('#pSen'); sen && (sen.onchange = (e) => { el.sentido = e.target.value; marcarSucio(true); dibujarEditor(); });
+    const lab = $('#pLab'); lab && (lab.oninput = (e) => { el.label = e.target.value; marcarSucio(true); redibujar(); });
+  }
+  const d = $('#pDel'); d && (d.onclick = borrarSel);
+  const u = $('#pDup'); u && (u.onclick = duplicarSel);
+}
+
+$('#edGuardar').onclick = async () => {
+  const nv = ED.nivel, cods = nv.plazas.map(p => p.codigo);
+  const dup = cods.find((c, i) => cods.indexOf(c) !== i);
+  if (dup) { toast(`⚠️ La plaza ${dup} está repetida`); return; }
+  const fuera = nv.plazas.find(p => p.x < 0 || p.y < 0 || p.x + p.w > nv.ancho + .01 || p.y + p.h > nv.alto + .01);
+  if (fuera && !confirm(`La plaza ${fuera.codigo} queda fuera del borde del nivel. ¿Guardar igual?`)) return;
+  const c = db.centro(recinto);
+  if (!c.niveles.some(n => n.id === nv.id)) nv.orden = Math.max(0, ...c.niveles.map(n => n.orden)) + 1;
+  try { await db.guardarNivel(recinto, copia(nv)); }
+  catch (e) { toast('⚠️ ' + e.message); return; }
+  marcarSucio(false); pintarEditor();
+  toast(`✓ Plano de ${nv.nombre} guardado · ya se ve en la app y en la pantalla`);
+};
+$('#edDescartar').onclick = () => { if (!ED.sucio || confirm('¿Descartar los cambios sin guardar?')) abrirEditor(db.centro(recinto).niveles.some(n => n.id === ED.nivel.id) ? ED.nivel.id : null); };
+$('#edNuevoNivel').onclick = () => {
+  if (ED.sucio && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+  const c = db.centro(recinto);
+  const nombre = (prompt('Nombre del nuevo nivel (ej: N2, Subterráneo):', 'N' + (c.niveles.length + 1)) || '').trim();
+  if (!nombre) return;
+  const id = `${recinto}-${nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '')}`;
+  if (c.niveles.some(n => n.id === id)) { toast('⚠️ Ya existe un nivel con ese nombre'); return; }
+  const base = c.niveles[0];
+  ED.nivel = { id, centro_id: recinto, nombre, orden: c.niveles.length + 1, ancho: base.ancho, alto: base.alto, elementos: [], plazas: [] };
+  ED.sel.clear(); marcarSucio(true); pintarEditor();
+  toast('Nivel nuevo: agrega sus filas de plazas y pasillos, y guarda');
+};
+window.addEventListener('beforeunload', (e) => { if (ED.sucio) { e.preventDefault(); e.returnValue = ''; } });
+
+iniciar();
+</script>
+</body>
+</html>
