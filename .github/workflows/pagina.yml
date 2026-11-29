@@ -1,0 +1,37 @@
+# Publica la página (carpeta app/) en GitHub Pages: https://jtmquiroz-netizen.github.io/Parkium/
+# Corre con cada cambio en app/ (incluido app/servidor.json, que escribe «Iniciar servidor Parkium.bat»).
+name: Publicar la página
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/pagina.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagina
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dejar solo lo que es de la página
+        run: |
+          rm -rf app/detector app/tests app/CAMBIOS.md app/parkium_03_permisos.sql
+          touch app/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: despliegue
+        uses: actions/deploy-pages@v4

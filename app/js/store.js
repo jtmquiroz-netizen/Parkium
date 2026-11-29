@@ -688,6 +688,18 @@
 
   // iniciar() se puede llamar varias veces: todas esperan al mismo motor.
   let motor = null, iniciando = null;
+  function avisoDemo() {
+    const mostrar = () => {
+      if (document.getElementById("pkAvisoDemo")) return;
+      const d = document.createElement("div");
+      d.id = "pkAvisoDemo"; d.setAttribute("role", "status");
+      d.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99998;max-width:min(92vw,440px);padding:10px 14px;border-radius:12px;background:#162035;border:1px solid #1e2f4a;color:#c8d8f0;font:13px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 8px 24px #0006";
+      d.textContent = "El servidor de Parkium está apagado: estás en el modo demostración (datos simulados).";
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 7000);
+    };
+    if (document.body) mostrar(); else document.addEventListener("DOMContentLoaded", mostrar);
+  }
   // ¿Está encendido el servidor del equipo? (servidor.json junto a la página, ver config.js)
   async function buscarServidor() {
     try {
@@ -703,11 +715,17 @@
     if (CFG.MODO !== "demo" && CFG.SUPABASE_URL && window.ParkiumSupabase) {
       try { motor = await window.ParkiumSupabase.crear(CFG); }
       catch (e) {
-        // Con base configurada NO se pasa en silencio al modo demo: los datos quedarían en el
-        // navegador y no en la base. Se avisa y el usuario elige reintentar o entrar a la demo.
         console.warn("Supabase no disponible:", e.message);
-        mostrarSinBase(e.message);
-        throw new Error("Sin conexión con la base de datos");
+        if (CFG.SERVIDOR) {
+          // El servidor del equipo quedó anunciado pero no responde (se apagó sin avisar):
+          // la página sigue funcionando en demo, con un aviso, en vez de quedar bloqueada.
+          avisoDemo();
+        } else {
+          // Con base configurada NO se pasa en silencio al modo demo: los datos quedarían en el
+          // navegador y no en la base. Se avisa y el usuario elige reintentar o entrar a la demo.
+          mostrarSinBase(e.message);
+          throw new Error("Sin conexión con la base de datos");
+        }
       }
     }
     if (!motor) {

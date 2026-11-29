@@ -1,0 +1,65 @@
+# Parkium
+
+**Optimiza tu espacio, ahorra tu tiempo.** Plataforma que muestra, plaza por plaza y en tiempo real,
+los estacionamientos libres de un recinto (mall, universidad, supermercado) usando las **cámaras de
+seguridad que el recinto ya tiene**. Proyecto del ramo Formulación y Evaluación de Proyectos (UTalca, 2026).
+
+- **App del conductor:** https://jtmquiroz-netizen.github.io/Parkium/
+- **Panel del recinto:** https://jtmquiroz-netizen.github.io/Parkium/panel.html
+- **Pantalla de entrada:** https://jtmquiroz-netizen.github.io/Parkium/pantalla.html
+
+La página funciona sola en **modo demostración** (datos y pagos simulados en el navegador). Cuando el
+equipo enciende su servidor (`Iniciar servidor Parkium.bat`), la misma página pasa a usar **datos reales
+y compartidos**: cuentas, reservas, pagos de prueba de Transbank y cámaras.
+
+## Modelo de negocio (2.1)
+
+El conductor **no le paga a Parkium**: paga el adelanto de la reserva y el saldo, que son del recinto.
+El recinto paga a Parkium la instalación ($1,5 MM), una mantención mensual ($150.000) y **$100 por
+reserva pagada**, que se descuenta en la liquidación mensual del panel.
+
+## Qué hay en el repositorio
+
+| Carpeta | Qué es |
+|---|---|
+| `app/` | La página: app del conductor (PWA), panel del recinto y pantalla de entrada. Se publica sola en GitHub Pages. |
+| `app/detector/` | Detector de cámaras (Python + YOLOv8): mira varias cámaras a la vez y se maneja desde el panel. |
+| `servidor/` | El computador del equipo como servidor: base, túneles de Cloudflare, pagos y detector. |
+| `supabase/` | Base de datos (PostgreSQL + Supabase): migraciones, función de pagos Transbank y 50 pruebas. |
+| `e2e/` | Pruebas en un navegador de verdad (Playwright con Edge) y pruebas manuales del detector. |
+| `herramientas/` | `sincronizar_repo.py`: copia el proyecto a este repositorio sin nada privado. |
+
+## Cómo se usa
+
+**Servidor (todo junto):** doble clic en `Iniciar servidor Parkium.bat`. Enciende Docker y la base
+(aplica migraciones y respalda los datos), abre dos túneles https de Cloudflare, levanta la función de
+pagos y el detector, y avisa a la página publicada (`app/servidor.json`). Al cerrar la ventana, la página
+vuelve sola a la demostración. `servidor/Activar inicio automatico.bat` lo enciende con Windows.
+
+**Solo el detector:** doble clic en `app/detector/Iniciar detector.bat` y, en el panel → Cámaras,
+«Conectar detector». En cada cámara: **Editar** (link RTSP, YouTube en vivo, archivo o webcam),
+**▶ En vivo** (video con lo que ve la IA) y **🗺️ Mapear → 📸 Foto del detector** (marcar las plazas).
+`app/detector/Probar detector (video demo).bat` abre una demo con un video real y las plazas ya marcadas.
+
+**Requisitos:** Windows, Python 3.10–3.13, Node.js, Docker Desktop y `cloudflared`
+(`winget install Cloudflare.cloudflared`). El detector instala lo suyo la primera vez
+(`app/detector/requirements.txt`); los modelos YOLO (`*.pt`) se descargan solos.
+
+**Secreto de la base:** crea `supabase/.env` (no se sube) con `PARKIUM_JWT_SECRET=<48+ caracteres al azar>`.
+Las claves de desarrollo de Supabase son públicas; sin un secreto propio, publicar la base sería inseguro.
+Si cambias el secreto, actualiza la llave anon de pruebas en `app/js/config.js` (`npx supabase status`).
+
+## Pruebas
+
+```
+npm test              # reglas de reserva, liquidación, proyección de cámaras y cobertura (node:test)
+npm run test:base     # 50 pruebas contra la base local (necesita `npx supabase start`)
+npm run test:e2e      # la app en Edge, como un conductor
+```
+Detector: `python app/detector/test_geometria.py` y `python app/detector/prueba_video.py …` (ver el archivo).
+Precisión en una cámara real: `python app/detector/medir_precision.py registrar|resultado …`.
+
+## Versiones
+
+Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/jtmquiroz-netizen/Parkium/releases).
+Equipo: Joaquín Miño Quiroz · Diego Torres Vergara · Joaquín Méndez Quezada · Martín Contreras Salomón.

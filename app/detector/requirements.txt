@@ -1,0 +1,4 @@
+ultralytics
+opencv-python
+Pillow
+yt-dlp[default]   # camaras publicas de YouTube en vivo (usa Node.js si esta instalado)

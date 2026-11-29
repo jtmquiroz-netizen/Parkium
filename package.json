@@ -1,0 +1,22 @@
+{
+  "name": "parkium-fep",
+  "version": "1.0.0",
+  "description": "Parkium: app del conductor, panel del recinto y base de datos Supabase",
+  "scripts": {
+    "test": "node --test \"app/tests/*.test.js\"",
+    "test:base": "node supabase/tests/prueba-base.js",
+    "seed": "node supabase/generar-seed.js",
+    "db:iniciar": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:detener": "supabase stop",
+    "test:e2e": "playwright test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.48.2",
+    "supabase": "^2.122.0"
+  }
+}

@@ -1,4 +1,27 @@
-﻿node_modules/
-.env
-*secret*
-*.log
+# Dependencias y resultados de pruebas
+node_modules/
+test-results/
+playwright-report/
+
+# Supabase local (generado por la CLI)
+supabase/.temp/
+supabase/.branches/
+
+# Cuentas de prueba locales: nunca se suben
+supabase/cuentas-prueba.local.txt
+
+# Detector (entorno de Python, modelo descargado y cachés)
+app/detector/.venv/
+__pycache__/
+*.pt
+app/detector/pruebas/*.mp4
+
+# Servidor en este computador (registros, variables con la dirección del túnel)
+servidor/*.log
+servidor/funciones.env
+# Detector: configuración de cámaras (lleva tokens) y videos/fotos de prueba pesados
+app/detector/servicio_config.json
+app/detector/pruebas/video/
+app/detector/pruebas/precision-*/
+servidor/respaldos/
+supabase/.env
