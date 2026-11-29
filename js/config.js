@@ -11,11 +11,11 @@
    ============================================================ */
 (function () {
   const AMBIENTES = {
-    // Llave anon local estándar de la CLI de Supabase (es pública; la
-    // entrega `supabase status`).
+    // Llave anon de la base local (pública por diseño; la entrega `supabase status`). Sale del
+    // secreto propio de supabase/config.toml: si ese secreto cambia, actualízala aquí.
     pruebas: {
       SUPABASE_URL: "http://127.0.0.1:54321",
-      SUPABASE_ANON: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0",
+      SUPABASE_ANON: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.9nEHeGnUz6ZU2AnDcrFW7I4ocWXpTKrNisy1_JkTRfc",
     },
     // Al crear el proyecto "parkium" en supabase.com, pega aquí su URL y
     // su llave anon (Project Settings → API). Nunca la llave service_role.
@@ -41,6 +41,10 @@
 
   window.PARKIUM_CONFIG = {
     AMBIENTE: ambiente,
+    FORZADO_DEMO: forzado === "demo",
+    // Sin proyecto en la nube, la página publicada busca el servidor encendido en el computador
+    // del equipo (servidor.json, lo escribe «Iniciar servidor Parkium.bat»). Si no está, demo.
+    BUSCAR_SERVIDOR: !local && !(a.SUPABASE_URL && a.SUPABASE_ANON) && forzado !== "demo",
     // "supabase" si hay URL y llave; si falla al conectar, store.js usa "demo"
     MODO: conSupabase ? "supabase" : "demo",
     SUPABASE_URL: conSupabase ? a.SUPABASE_URL : "",

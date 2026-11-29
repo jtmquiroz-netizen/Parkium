@@ -688,7 +688,18 @@
 
   // iniciar() se puede llamar varias veces: todas esperan al mismo motor.
   let motor = null, iniciando = null;
+  // ¿Está encendido el servidor del equipo? (servidor.json junto a la página, ver config.js)
+  async function buscarServidor() {
+    try {
+      const r = await fetch("servidor.json?t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      const s = r.ok ? await r.json() : null;
+      if (!s || !s.activo || !s.SUPABASE_URL || !s.SUPABASE_ANON) return;
+      Object.assign(CFG, { MODO: "supabase", PAGOS: "transbank", SUPABASE_URL: s.SUPABASE_URL, SUPABASE_ANON: s.SUPABASE_ANON,
+                           SERVIDOR: true, DETECTOR_URL: s.DETECTOR_URL || "" });
+    } catch { /* sin servidor: queda la demo */ }
+  }
   async function elegirMotor() {
+    if (CFG.BUSCAR_SERVIDOR) await buscarServidor();
     if (CFG.MODO !== "demo" && CFG.SUPABASE_URL && window.ParkiumSupabase) {
       try { motor = await window.ParkiumSupabase.crear(CFG); }
       catch (e) {

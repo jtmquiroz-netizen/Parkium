@@ -777,7 +777,7 @@ td.anulado{color:#ff8fa3}
 // ============================================================
 const $ = (s) => document.querySelector(s);
 // Detector sin ventana (servicio.py): qué cámara está mirando y cómo va (ver «Detector en vivo»)
-const DETV = { cfg: null, servicio: false, video: null, timer: null };
+const DETV = { cfg: null, servicio: false, video: null, sel: null };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL');
 const hora = (ms) => new Date(ms + (Parkium.ahora() - Date.now())).toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
@@ -866,6 +866,9 @@ function entrar(id) {
   ED.nivel = null; marcarSucio(false);
   $('#detCmd').textContent = `Iniciar detector.bat        (o en una terminal:  python servicio.py)`;
   const det = db.detector(); if (det.url) $('#detUrl').value = det.url;
+  // Con el servidor del equipo encendido, su detector se conecta solo (su dirección cambia cada vez)
+  const detServidor = (window.PARKIUM_CONFIG || {}).DETECTOR_URL;
+  if (detServidor) { $('#detUrl').value = detServidor; if (det.url !== detServidor || !det.activo) db.conectarDetector(detServidor); }
   ALERTAS.lista = []; ALERTAS.vistas = null; cargarAlertas();
   ir(vista);
 }
@@ -1060,7 +1063,7 @@ function pintarCamaras() {
       <small>${esc(nombreNivel(x.nivel_id))} · ${cubre}${hace === null ? '' : ' · última lectura hace ' + (hace < 120 ? hace + ' s' : Math.round(hace / 60) + ' min')}</small>
       ${x.descripcion ? `<small>${esc(x.descripcion)}</small>` : ''}</div>
       <span class="chip chip-${estado[0]}">${estado[1]}</span>
-      <div class="cam-acc"><button class="btn btn-sec" data-cam-vivo="${esc(x.id)}" title="${fuenteCam(x.id) ? 'Verla en vivo con el detector' : 'Primero pega su link en Editar'}">${DETV.cfg && DETV.cfg.camara && DETV.cfg.camara.id === x.id ? '● En vivo' : '▶ En vivo'}</button><button class="btn btn-sec" data-cam-mapear="${esc(x.id)}" title="Marcar sus plazas sobre la foto de la cámara">🗺️ Mapear</button><button class="btn btn-sec" data-cam-token="${esc(x.id)}" title="Generar token">🔑</button><button class="btn btn-sec" data-cam-editar="${esc(x.id)}">Editar</button></div></div>`;
+      <div class="cam-acc"><button class="btn btn-sec" data-cam-vivo="${esc(x.id)}" title="${fuenteCam(x.id) ? 'Verla en vivo con el detector' : 'Primero pega su link en Editar'}">${camEnVivo(x.id) ? '● En vivo' : '▶ En vivo'}</button><button class="btn btn-sec" data-cam-mapear="${esc(x.id)}" title="Marcar sus plazas sobre la foto de la cámara">🗺️ Mapear</button><button class="btn btn-sec" data-cam-token="${esc(x.id)}" title="Generar token">🔑</button><button class="btn btn-sec" data-cam-editar="${esc(x.id)}">Editar</button></div></div>`;
   }).join('') : '<div class="vacio">Este recinto no tiene cámaras. Agrega la primera.</div>';
   $('#chkSim').checked = db.simulacion();
   $('#simBox').style.display = db.modo === 'demo' ? '' : 'none';
@@ -1138,7 +1141,7 @@ $('#mcGuardar').onclick = async () => {
     if (id) {
       const antes = fuenteCam(id);
       fuenteCam(id, $('#mcFuente').value.trim());
-      if (DETV.cfg && DETV.cfg.camara && DETV.cfg.camara.id === id && antes !== fuenteCam(id)) verEnVivo(id, true);
+      if (camEnVivo(id) && antes !== fuenteCam(id)) verEnVivo(id, true);
     }
     cerrarCamara(); toast(camEditando ? 'Cámara guardada' : 'Cámara agregada. Genera su token con 🔑'); pintarCamaras();
   } catch (e) { $('#mcError').textContent = e.message; }
@@ -1171,8 +1174,9 @@ $('#camLista').onclick = (e) => {
 };
 
 // ---------------- DETECTOR EN VIVO (servicio.py) ----------------
-// El panel le dice al detector qué cámara mirar (su link y las plazas mapeadas) y muestra
-// el video con lo que detecta la IA. El link de cada cámara se guarda solo en este navegador.
+// El panel le dice al detector qué cámaras mirar (link, plazas mapeadas y, con base de datos,
+// el token de cada cámara) y muestra el video de la elegida con lo que detecta la IA.
+// El detector maneja varias cámaras a la vez. El link de cada cámara se guarda en este navegador.
 function fuenteCam(id, valor) {
   const k = 'pk.fuenteCam.' + id;
   try {
@@ -1182,6 +1186,8 @@ function fuenteCam(id, valor) {
   return valor;
 }
 const baseDet = () => (db.detector().url || $('#detUrl').value.trim() || 'http://127.0.0.1:8765').replace(/\/$/, '');
+const camDet = (id) => ((DETV.cfg && DETV.cfg.camaras) || []).find(c => c.camara && c.camara.id === id) || null;
+const camEnVivo = (id) => !!camDet(id);
 
 async function configParaDetector(cam, fuente) {
   const c = db.centro(cam.centro_id || recinto);
@@ -1210,23 +1216,27 @@ async function verEnVivo(camId, silencioso) {
   const fuente = fuenteCam(cam.id);
   if (!fuente) { toast('Esta cámara no tiene link de video: pégalo en «Editar».'); abrirCamara(cam); return; }
   try {
-    DETV.cfg = await enviarAlDetector(await configParaDetector(cam, fuente));
+    const cuerpo = await configParaDetector(cam, fuente);
+    // Con base de datos, la cámara informa con su propio token (se genera al encenderla)
+    if (db.modo !== 'demo' && DETV.cfg && DETV.cfg.base && !camEnVivo(cam.id)) cuerpo.token = await db.tokenCamara(cam.id);
+    DETV.cfg = await enviarAlDetector(cuerpo);
+    DETV.sel = cam.id;
     if (!silencioso) toast(`▶ ${cam.nombre}: abriendo la cámara en el detector…`);
     pintarDetVivo(); pintarCamaras();
     $('#detVivo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) { toast('⚠️ ' + e.message); }
 }
-// Si el mapeo de la cámara que está en vivo cambia, el detector lo recibe al instante
+// Si el mapeo de una cámara encendida cambia, el detector lo recibe al instante
 async function refrescarDetectorSiEsta(camId) {
-  if (!DETV.cfg || !DETV.cfg.camara || DETV.cfg.camara.id !== camId) return;
+  const enDet = camDet(camId); if (!enDet) return;
   const cam = db.camaras(recinto).find(x => x.id === camId);
-  if (cam) try { DETV.cfg = await enviarAlDetector(await configParaDetector(cam, DETV.cfg.fuente || fuenteCam(camId))); } catch {}
+  if (cam) try { DETV.cfg = await enviarAlDetector(await configParaDetector(cam, enDet.fuente || fuenteCam(camId))); } catch {}
 }
 $('#dvDetener').onclick = async () => {
-  if (!DETV.cfg || !DETV.cfg.camara) return;
-  try { DETV.cfg = await enviarAlDetector({ camara: DETV.cfg.camara, fuente: '', plazas: [] }); toast('Detector en pausa'); }
+  const c = camDet(DETV.sel); if (!c) return;
+  try { DETV.cfg = await enviarAlDetector({ camara: c.camara, fuente: '', plazas: [] }); toast(`${c.camara.nombre}: apagada en el detector`); }
   catch (e) { toast('⚠️ ' + e.message); }
-  pintarDetVivo(); pintarCamaras();
+  DETV.sel = null; pintarDetVivo(); pintarCamaras();
 };
 async function leerDetVivo() {
   const d = db.detector();
@@ -1234,30 +1244,36 @@ async function leerDetVivo() {
   try {
     const r = await fetch(baseDet() + '/config', { cache: 'no-store' });
     if (!r.ok) throw 0;
-    const antes = DETV.cfg && DETV.cfg.camara && DETV.cfg.camara.id;
+    const antes = ((DETV.cfg && DETV.cfg.camaras) || []).map(c => c.camara.id).join();
     DETV.servicio = true; DETV.cfg = await r.json();
-    if (antes !== (DETV.cfg.camara && DETV.cfg.camara.id)) pintarCamaras();
+    if (!Array.isArray(DETV.cfg.camaras)) DETV.cfg.camaras = [];
+    if (antes !== DETV.cfg.camaras.map(c => c.camara.id).join()) pintarCamaras();
   } catch { DETV.servicio = false; DETV.cfg = null; }
   pintarDetVivo();
 }
 function pintarDetVivo() {
-  const cfg = DETV.cfg, activo = !!(DETV.servicio && cfg && cfg.camara && cfg.fuente);
-  $('#detVivo').hidden = !activo;
-  $('#mmFotoDet').hidden = !activo;
+  const lista = (DETV.servicio && DETV.cfg && DETV.cfg.camaras) || [];
+  // La cámara que se muestra: la elegida, o la primera de este recinto, o la primera
+  const cfg = camDet(DETV.sel) || lista.find(c => c.camara.centro_id === recinto) || lista[0] || null;
+  if (cfg) DETV.sel = cfg.camara.id;
+  $('#detVivo').hidden = !cfg;
+  $('#mmFotoDet').hidden = !(DETV.servicio && lista.length);
   const img = $('#dvVideo');
-  if (!activo) { if (DETV.video) { img.removeAttribute('src'); DETV.video = null; } return; }
-  const url = baseDet() + '/video';
-  if (DETV.video !== url) { DETV.video = url; img.src = url + '?t=' + Date.now(); }
+  if (!cfg) { if (DETV.video) { img.removeAttribute('src'); DETV.video = null; } return; }
+  const url = baseDet() + '/video?cam=' + encodeURIComponent(cfg.camara.id);
+  if (DETV.video !== url) { DETV.video = url; img.src = url + '&t=' + Date.now(); }
   const enRecinto = cfg.camara.centro_id === recinto;
-  $('#dvCam').textContent = `${cfg.camara.nombre || 'Cámara'}${enRecinto ? '' : ' (otro recinto)'}`;
-  const partes = [cfg.estado];
+  const otras = lista.length > 1 ? ` · ${lista.length} cámaras encendidas` : '';
+  $('#dvCam').textContent = `${cfg.camara.nombre || 'Cámara'}${enRecinto ? '' : ' (otro recinto)'}${otras}`;
+  const partes = [DETV.cfg.ia || cfg.estado];
   if (cfg.cuadro) partes.push(`IA ${cfg.analisis_seg} análisis/s`, `${cfg.autos} vehículo${cfg.autos === 1 ? '' : 's'} a la vista`);
   if (cfg.conteo) partes.push(`entradas ${cfg.conteo.entradas} · salidas ${cfg.conteo.salidas}`);
   else partes.push(cfg.plazas ? `${cfg.ocupadas} de ${cfg.plazas} plazas ocupadas` : 'sin plazas mapeadas (🗺️ Mapear)');
+  if (cfg.base) partes.push(cfg.base === 'ok' ? 'base ✓' : 'base: ' + cfg.base);
   $('#dvInfo').textContent = partes.filter(Boolean).join(' · ');
   $('#dvMsg').hidden = !!cfg.cuadro;
-  $('#dvMsg').textContent = cfg.error ? '' : cfg.estado === 'cargando el modelo de IA…' ? 'Cargando la IA…' : 'Abriendo la cámara…';
-  $('#dvError').textContent = cfg.error || '';
+  $('#dvMsg').textContent = cfg.error ? '' : DETV.cfg.ia ? 'Cargando la IA…' : 'Abriendo la cámara…';
+  $('#dvError').textContent = cfg.error || DETV.cfg.error || '';
 }
 setInterval(() => { if (db && document.visibilityState === 'visible' && $('#v-camaras').classList.contains('activa')) leerDetVivo(); }, 2000);
 
@@ -1265,11 +1281,10 @@ $('#mmFotoDet').onclick = async () => {
   if (!MAPEO.cam) return;
   $('#mmError').textContent = '';
   try {
-    const r = await fetch(baseDet() + '/foto', { cache: 'no-store' });
+    if (!camEnVivo(MAPEO.cam.id)) throw new Error('Esta cámara no está encendida en el detector: tócala con «▶ En vivo» primero.');
+    const r = await fetch(baseDet() + '/foto?cam=' + encodeURIComponent(MAPEO.cam.id), { cache: 'no-store' });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'El detector no envió la foto.');
-    if (DETV.cfg && DETV.cfg.camara && DETV.cfg.camara.id !== MAPEO.cam.id
-        && !confirm(`El detector está mirando «${DETV.cfg.camara.nombre}», no esta cámara. ¿Usar igual esa foto?`)) return;
     await db.guardarFotoCamara(MAPEO.cam.id, { imagen: d.imagen, ancho: d.ancho, alto: d.alto });
     MAPEO.foto = await db.fotoCamara(MAPEO.cam.id);
     toast('✓ Foto tomada del detector');
