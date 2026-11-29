@@ -93,10 +93,6 @@ class EnvioNube:
         """Las plazas que el admin marcó en el panel sobre la foto de esta cámara (config_camara)."""
         return self.llamar("config_camara")
 
-    def subir_foto(self, jpeg_base64, ancho, alto):
-        """Manda una foto actual de lo que ve la cámara, para mapear sus plazas desde el panel."""
-        return self.llamar("foto_desde_camara", {"p_imagen": jpeg_base64, "p_ancho": ancho, "p_alto": alto}, timeout=30)
-
     def _post(self, cambios):
         return self.llamar("reportar_ocupacion", {"cambios": cambios}, timeout=10) or {}
 

@@ -77,7 +77,6 @@ SYNC_INTERVAL   = 10             # segundos entre sync con BD
 ESTABLE_SEG     = 0.0            # la espera ya la hace geometria.Plazas (OCUPAR_SEG / LIBERAR_SEG)
 REPORTE_SEG     = 0.5            # frecuencia máxima de envío al puente
 CONFIG_SEG      = 60             # cada cuánto se revisan las plazas marcadas en el panel
-FOTO_SEG        = 600            # cada cuánto se manda una foto actual de la cámara al panel
 
 # Paleta de colores (tema oscuro Parkium)
 C_BG     = "#0d1526"
@@ -278,7 +277,6 @@ class ParkiumApp:
         self.nube          = self.puente.nube
         self._config_nube  = None           # respuesta de config_camara
         self._zonas_nube_de = None          # (actualizado, ancho, alto) con que se armaron las zonas
-        self._foto_enviada = 0
         if self.nube:
             threading.Thread(target=self._bucle_config_nube, daemon=True).start()
 
@@ -672,30 +670,9 @@ class ParkiumApp:
         cv2.putText(frame_bgr, f"Entradas {c.entradas}   Salidas {c.salidas}", (12, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
         return frame_bgr
 
-    def _enviar_foto(self, frame_bgr):
-        """Manda al panel una foto actual de la cámara (al partir y cada FOTO_SEG)."""
-        if not self.nube or time.time() - self._foto_enviada < FOTO_SEG:
-            return
-        self._foto_enviada = time.time()
-        img = frame_bgr
-        if img.shape[1] > 1280:
-            img = cv2.resize(img, (1280, round(img.shape[0] * 1280 / img.shape[1])))
-        ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 82])
-        if not ok:
-            return
-        datos = base64.b64encode(jpg.tobytes()).decode("ascii")
-        def _subir():
-            try:
-                self.nube.subir_foto(datos, img.shape[1], img.shape[0])
-                self.root.after(0, lambda: self._log("☁ Foto de la cámara enviada al panel"))
-            except Exception as e:
-                print(f"[Nube] No se pudo enviar la foto: {e}")
-        threading.Thread(target=_subir, daemon=True).start()
-
     def _procesar_frame(self, frame_rgb):
         frame_bgr = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2BGR)
         self._usar_zonas_nube(*frame_bgr.shape[:2])
-        self._enviar_foto(frame_bgr)
         # La IA corre en su propio hilo (_bucle_deteccion); aquí se usa su último resultado
         n_det, boxes, t_det = getattr(self, "_det", (0, [], time.time()))
         nuevo = n_det != getattr(self, "_det_usada", 0)

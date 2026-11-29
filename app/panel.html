@@ -1285,9 +1285,8 @@ $('#mmFotoDet').onclick = async () => {
     const r = await fetch(baseDet() + '/foto?cam=' + encodeURIComponent(MAPEO.cam.id), { cache: 'no-store' });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'El detector no envió la foto.');
-    await db.guardarFotoCamara(MAPEO.cam.id, { imagen: d.imagen, ancho: d.ancho, alto: d.alto });
-    MAPEO.foto = await db.fotoCamara(MAPEO.cam.id);
-    toast('✓ Foto tomada del detector');
+    MAPEO.foto = fotoLocal(d.imagen, d.ancho, d.alto);
+    toast('✓ Foto tomada del detector (no se guarda)');
     pintarMapeo();
   } catch (e) { $('#mmError').textContent = e.message || 'No se pudo hablar con el detector.'; }
 };
@@ -1296,7 +1295,10 @@ $('#mmFotoDet').onclick = async () => {
 // El admin marca, sobre una foto de lo que ve la cámara, las 4 esquinas de cada plaza.
 // Las coordenadas se guardan de 0 a 1 (no dependen de la resolución) y el detector las
 // descarga con el token de su cámara: la configuración vive en el panel, no en su computador.
+// La foto NO se guarda en ningún lado: vive solo en esta ventana mientras se marcan las plazas
+// (Parkium promete que solo transmite el estado de cada plaza, nunca imágenes).
 const MAPEO = { cam: null, foto: null, zonas: {}, sel: null, puntos: [], arrastre: null };
+const fotoLocal = (imagen, ancho, alto) => ({ url: 'data:image/jpeg;base64,' + imagen, ancho, alto, origen: 'panel', tomada: Date.now() });
 const r4 = (v) => Math.round(v * 10000) / 10000;
 
 async function abrirMapeo(cam) {
@@ -1315,14 +1317,14 @@ async function abrirMapeo(cam) {
   $('#modalMapeo').classList.add('abierto');
   $('#mmFoto').innerHTML = '<div class="vacio">Cargando…</div>';
   try {
-    const [foto, mapeo] = await Promise.all([db.fotoCamara(cam.id), db.mapeoCamara(cam.id)]);
-    MAPEO.foto = foto;
+    const mapeo = await db.mapeoCamara(cam.id);
     (mapeo || []).forEach(z => (MAPEO.zonas[z.plaza_id] = z.poligono));
   } catch (e) { $('#mmError').textContent = e.message; }
   siguientePlaza();
   pintarMapeo();
+  if (DETV.servicio && camEnVivo(cam.id)) $('#mmFotoDet').click();   // si el detector la está viendo, la foto llega sola
 }
-const cerrarMapeo = () => { $('#modalMapeo').classList.remove('abierto'); MAPEO.cam = null; };
+const cerrarMapeo = () => { $('#modalMapeo').classList.remove('abierto'); MAPEO.cam = null; MAPEO.foto = null; };
 const plazasDelNivel = () => ((db.centro(recinto).niveles.find(n => n.id === $('#mmNivel').value) || { plazas: [] }).plazas);
 const codigoDe = (pid) => { for (const n of db.centro(recinto).niveles) { const p = n.plazas.find(x => x.id === pid); if (p) return p.codigo; } return pid; };
 
@@ -1383,7 +1385,7 @@ function pintarProyeccion() {
   if (g) g.innerHTML = PROY.plano.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r=".9" fill="${COLOR_PROY}" stroke="#fff" stroke-width=".2"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="1.1" font-weight="800" fill="#fff" font-family="sans-serif">${i + 1}</text>`).join('');
 }
 $('#mmProyectar').onclick = () => {
-  if (!MAPEO.foto) { $('#mmError').textContent = 'Primero sube la foto de la cámara.'; return; }
+  if (!MAPEO.foto) { $('#mmError').textContent = 'Primero toma la foto del detector o sube una foto de la cámara.'; return; }
   iniciarProyeccion(!PROY.activo);
 };
 $('#mmProyReiniciar').onclick = () => iniciarProyeccion(true);
@@ -1405,9 +1407,9 @@ function siguientePlaza() {
 function pintarMapeo() {
   const f = MAPEO.foto, cont = $('#mmFoto');
   const tomada = f && f.tomada ? new Date(f.tomada).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-  $('#mmSub').textContent = f ? `Foto ${f.origen === 'detector' ? 'enviada por el detector' : 'subida desde el panel'} · ${tomada}` : 'Esta cámara todavía no tiene foto';
+  $('#mmSub').textContent = f ? `Foto del ${tomada} · no se guarda: solo sirve para marcar` : 'La foto no se guarda: solo se usa mientras marcas las plazas';
   if (!f) {
-    cont.innerHTML = `<div class="vacio">Sube una foto de lo que ve esta cámara (una captura de su video).<br>Cuando el detector esté encendido con el token de la cámara, la envía solo.</div>`;
+    cont.innerHTML = `<div class="vacio">Toma la foto con «📸 Foto del detector» (la cámara tiene que estar «▶ En vivo») o sube una captura de su video.<br>La foto no se guarda en ningún lado: el detector solo transmite si cada plaza está libre u ocupada.</div>`;
   } else if (!cont.querySelector('img') || cont.querySelector('img').dataset.src !== String(f.tomada)) {
     cont.innerHTML = `<img alt="Vista de la cámara" data-src="${f.tomada}" src="${f.url}"><svg viewBox="0 0 ${f.ancho} ${f.alto}" preserveAspectRatio="none" aria-label="Zonas de las plazas"></svg>`;
     enlazarFoto();
@@ -1554,9 +1556,9 @@ $('#mmArchivo').onchange = async (e) => {
     const imagen = cv.toDataURL('image/jpeg', 0.82).split(',')[1];
     if (Object.keys(MAPEO.zonas).length && MAPEO.foto && Math.abs(cv.width / cv.height - MAPEO.foto.ancho / MAPEO.foto.alto) > 0.02
         && !confirm('La foto nueva tiene otra proporción: las zonas marcadas pueden quedar corridas. ¿Seguir?')) return;
-    await db.guardarFotoCamara(MAPEO.cam.id, { imagen, ancho: cv.width, alto: cv.height });
-    MAPEO.foto = await db.fotoCamara(MAPEO.cam.id);
-    toast('✓ Foto de la cámara guardada');
+    if (imagen.length > 1500000) throw new Error('La foto debe pesar menos de 1 MB.');
+    MAPEO.foto = fotoLocal(imagen, cv.width, cv.height);
+    toast('✓ Foto cargada (no se guarda: solo sirve para marcar)');
     pintarMapeo();
   } catch (err) { $('#mmError').textContent = err.message || 'No se pudo leer la imagen.'; }
 };
@@ -1677,7 +1679,7 @@ async function pintarAnaliticas() {
     kpi((a.minutos_promedio || 0) + ' min', 'Estadía promedio', a.llegada_promedio_min ? `Llegan ${a.llegada_promedio_min} min después de pagar` : ''),
     kpi((a.ocupacion_promedio || 0) + '%', 'Ocupación promedio', `Peak ${a.ocupacion_pico || 0}%${c.tarifa_min ? '' : ' · recinto gratuito'}`),
     kpi(a.canceladas_reembolso.toLocaleString('es-CL'), 'Cancelaciones con devolución', 'Dentro de los primeros 5 minutos'),
-    kpi(clp(a.reservas_pagadas ? a.ingresos / a.reservas_pagadas : 0), 'Ingreso por reserva', 'Promedio de lo pagado por cada reserva'),
+    kpi(a.rotacion ? (a.rotacion < 0.1 ? '< 0,1' : (+a.rotacion).toLocaleString('es-CL', { maximumFractionDigits: 1 })) : '—', 'Rotación', a.rotacion ? `Autos por plaza al día${a.simulada ? ' (simulada)' : ` · ${(a.llegadas_camara || 0).toLocaleString('es-CL')} llegadas vistas por las cámaras`}` : 'Aparece cuando las cámaras registran llegadas'),
   ].join('');
   graficoBarras('#anDias', (a.por_dia || []).map(d => ({ etiqueta: d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7), valor: d.ingresos, tip: `<b>${clp(d.ingresos)}</b><small>${d.dia.split('-').reverse().join('-')} · ${d.reservas} reservas</small>` })), clp, 'Sin pagos en este período.');
   graficoBarras('#anHoras', (a.por_hora || []).map(h => ({ etiqueta: String(h.hora).padStart(2, '0'), valor: h.pct, tip: `<b>${h.pct}% ocupado</b><small>${String(h.hora).padStart(2, '0')}:00 · peak ${h.pico}% · libres ~${100 - h.pct}%</small>` })), (v) => v + '%', 'Aún no hay historial de ocupación (se guarda cada 10 minutos).', 100);

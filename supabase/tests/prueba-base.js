@@ -287,6 +287,9 @@ async function plazaLibre(centro, saltar = 0) {
     const args = { p_centro_id: "mall-curico", p_desde: new Date(Date.now() - 7 * 864e5).toISOString(), p_hasta: new Date().toISOString() };
     const r = await rpc("analitica_centro", args, C.token);
     assert.ok(r.ok, JSON.stringify(r.d)); assert.ok(r.d.reservas >= 1); assert.ok("cargo_servicio" in r.d);
+    // Rotación: llegadas vistas por las cámaras ÷ plazas ÷ días
+    assert.ok(Number.isInteger(r.d.llegadas_camara) && "rotacion" in r.d, "faltan los datos de rotación");
+    if (r.d.llegadas_camara > 0) assert.ok(r.d.rotacion > 0, "hay llegadas pero la rotación salió vacía");
     assert.ok(!(await rpc("analitica_centro", args, A.token)).ok, "un conductor vio las analíticas");
     assert.ok(!(await rpc("analitica_centro", { ...args, p_centro_id: "plaza-maule" }, C.token)).ok, "vio las de otro recinto");
   });
@@ -431,11 +434,11 @@ async function plazaLibre(centro, saltar = 0) {
   });
 
   console.log("\nMapeo de cámaras desde el panel");
-  await prueba("el admin sube la foto de la cámara y marca sus plazas; el detector las descarga con su token", async () => {
+  await prueba("el admin marca las plazas de la cámara; el detector las descarga con su token; la base no guarda fotos", async () => {
     const cam = (await rpc("guardar_camara", { p_centro_id: "mall-curico", p_camara: { nombre: "Cámara mapeo", nivel_id: "mall-curico-n1" } }, C.token)).d;
     const foto = "/9j/" + "A".repeat(200);                 // base64 de prueba
-    assert.ok((await rpc("guardar_foto_camara", { p_camara_id: cam.id, p_imagen: foto, p_ancho: 1280, p_alto: 720 }, C.token)).ok);
-    assert.ok(!(await rpc("guardar_foto_camara", { p_camara_id: cam.id, p_imagen: foto, p_ancho: 1280, p_alto: 720 }, A.token)).ok, "un conductor subió una foto");
+    // La foto solo se usa en el panel: la base no tiene dónde guardarla
+    assert.ok(!(await rpc("guardar_foto_camara", { p_camara_id: cam.id, p_imagen: foto, p_ancho: 1280, p_alto: 720 }, C.token)).ok, "la base todavía guarda fotos del admin");
     const zona = [[0.1, 0.5], [0.2, 0.5], [0.22, 0.9], [0.08, 0.9]];
     const ok = await rpc("guardar_mapeo_camara", { p_camara_id: cam.id, p_zonas: [
       { plaza_id: "mall-curico-n1-A1", poligono: zona }, { plaza_id: "mall-curico-n1-A2", poligono: zona }] }, C.token);
@@ -447,20 +450,17 @@ async function plazaLibre(centro, saltar = 0) {
     assert.ok(!(await rpc("guardar_mapeo_camara", { p_camara_id: cam.id, p_zonas: [{ plaza_id: "mall-curico-n1-A1", poligono: [[0, 0], [1, 1]] }] }, C.token)).ok, "aceptó un polígono de 2 puntos");
     assert.ok(!(await rpc("guardar_mapeo_camara", { p_camara_id: cam.id, p_zonas: [{ plaza_id: "mall-curico-n1-A1", poligono: [[0, 0], [3, 1], [1, 1]] }] }, C.token)).ok, "aceptó un punto fuera de la foto");
     assert.ok(!(await rpc("guardar_mapeo_camara", { p_camara_id: cam.id, p_zonas: [] }, A.token)).ok, "un conductor cambió el mapeo");
-    // Solo el admin del recinto ve la foto y el mapeo
+    // Solo el admin del recinto ve el mapeo
     assert.equal((await pedir("GET", `/rest/v1/camara_plazas?camara_id=eq.${cam.id}&select=plaza_id`, { token: C.token })).d.length, 2);
     assert.equal((await pedir("GET", `/rest/v1/camara_plazas?camara_id=eq.${cam.id}&select=plaza_id`, { token: A.token })).d.length, 0);
-    assert.equal((await pedir("GET", `/rest/v1/camaras_fotos?camara_id=eq.${cam.id}&select=ancho`, { token: A.token })).d.length, 0);
     // El detector, con el token de la cámara
     const token = (await rpc("nuevo_token_camara", { p_camara_id: cam.id }, C.token)).d;
     const cfg = await pedir("POST", "/rest/v1/rpc/config_camara", { cuerpo: { token_camara: token } });
     assert.ok(cfg.ok, JSON.stringify(cfg.d));
     assert.deepEqual(cfg.d.plazas.map((x) => x.plaza_id), ["mall-curico-n1-A1", "mall-curico-n1-A2"]);
     assert.deepEqual(cfg.d.plazas[0].poligono, zona);
-    const f2 = await pedir("POST", "/rest/v1/rpc/foto_desde_camara", { cuerpo: { token_camara: token, p_imagen: foto, p_ancho: 640, p_alto: 360 } });
-    assert.ok(f2.ok, JSON.stringify(f2.d));
-    const vista = (await pedir("GET", `/rest/v1/camaras_fotos?camara_id=eq.${cam.id}&select=ancho,origen`, { token: C.token })).d[0];
-    assert.equal(vista.origen, "detector"); assert.equal(vista.ancho, 640);
+    assert.ok(!(await pedir("POST", "/rest/v1/rpc/foto_desde_camara", { cuerpo: { token_camara: token, p_imagen: foto, p_ancho: 640, p_alto: 360 } })).ok, "el detector todavía puede subir fotos");
+    assert.ok(!(await srv("GET", "/rest/v1/camaras_fotos?select=camara_id")).ok, "la tabla de fotos sigue existiendo");
     assert.ok(!(await pedir("POST", "/rest/v1/rpc/config_camara", { cuerpo: { token_camara: "pkc_falso" } })).ok, "aceptó un token falso");
     assert.ok((await rpc("borrar_camara", { p_camara_id: cam.id }, C.token)).ok);
   });

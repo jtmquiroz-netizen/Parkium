@@ -514,11 +514,6 @@
         return new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = mal; r.readAsDataURL(archivo); });
       },
       // Mapeo de cámaras (en la demo queda en este navegador)
-      async fotoCamara(camaraId) { return LS.get("fotoCamara." + camaraId, null); },
-      async guardarFotoCamara(camaraId, foto) {
-        if (foto.imagen.length > 1500000) throw new Error("La foto debe pesar menos de 1 MB.");
-        LS.set("fotoCamara." + camaraId, { url: "data:image/jpeg;base64," + foto.imagen, ancho: foto.ancho, alto: foto.alto, origen: "panel", tomada: ahora() });
-      },
       async mapeoCamara(camaraId) { return LS.get("mapeoCamara." + camaraId, []); },
       async mapeosCentro(centroId) {
         const c = centro(centroId); if (!c) return [];
@@ -620,7 +615,11 @@
         const fin = pagadas.filter((r) => r.estado === "finalizada");
         const prom = (l, f) => (l.length ? Math.round(l.reduce((a, x) => a + f(x), 0) / l.length) : 0);
         const ingresos = pagadas.reduce((a, r) => a + cobro(r), 0);
+        // Rotación simulada (ley de Little): autos por plaza al día = horas abiertas × ocupación ÷ estadía
+        const ocupMedia = prom(porHora, (x) => x.pct) / 100, estadiaH = (prom(fin, (r) => r.minutos || 0) || 90) / 60;
+        const rotacion = Math.round((hc - ha) * ocupMedia / estadiaH * 10) / 10 || null;
         return {
+          rotacion,
           desde, hasta, ingresos, ingresos_adelantos: pagadas.reduce((a, r) => a + r.adelanto, 0),
           ingresos_saldos: fin.reduce((a, r) => a + (r.saldo || 0), 0), cobrado_estadias: ingresos,
           cargo_servicio: pagadas.reduce((a, r) => a + (r.cargo_servicio || 0), 0),

@@ -3,6 +3,12 @@
 Formato: cada subida a GitHub lleva su tag `vX.Y.Z` y su entrada aquí. El detalle técnico de cada
 parte está en [app/CAMBIOS.md](app/CAMBIOS.md).
 
+## v3.1.0 · 29 nov 2026 — Lo que promete el plan, cumplido
+- **No se guardan imágenes:** la base ya no guarda fotos de las cámaras y el detector dejó de enviarlas.
+  La foto para marcar las plazas vive solo en el panel mientras se marca (del detector o subida a mano).
+- **Rotación en las analíticas:** autos por plaza al día, con las llegadas que ven las cámaras.
+- Cámaras de YouTube que entregan video sin audio ya funcionan (antes el detector no las abría).
+
 ## v3.0.0 · 29 nov 2026 — Versión final: precisión medida
 - **Precisión del detector en una cámara real** (Aeon Mall, 16 fotos de día y de noche, 96 plazas revisadas a
   mano): 99 % (95/96) y ninguna plaza ocupada inventada. Con los ajustes de esta versión: 96/96.

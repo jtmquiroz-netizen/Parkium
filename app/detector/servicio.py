@@ -54,7 +54,7 @@ def resolver_fuente(fuente):
         except ImportError:
             raise RuntimeError("Para cámaras de YouTube falta instalar yt-dlp:  pip install \"yt-dlp[default]\"")
         opciones = {"quiet": True, "no_warnings": True, "js_runtimes": {"node": {}},
-                    "format": "best[vcodec!=none][height<=720]/best[vcodec!=none]"}
+                    "format": "best[vcodec!=none][height<=720]/bestvideo[height<=720]/best[vcodec!=none]/bestvideo"}
         with yt_dlp.YoutubeDL(opciones) as y:
             info = y.extract_info(f, download=False)
         return info["url"], bool(info.get("is_live", True))

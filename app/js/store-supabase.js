@@ -540,15 +540,8 @@
         if (error) throw new Error(/size|large/i.test(error.message) ? "La imagen debe pesar menos de 5 MB." : error.message);
         return db.storage.from("planos").getPublicUrl(ruta).data.publicUrl;
       },
-      // Mapeo de cámaras: foto actual de la cámara y polígono de cada plaza sobre ella (coordenadas 0..1)
-      async fotoCamara(camaraId) {
-        const { data, error } = await db.from("camaras_fotos").select("imagen, ancho, alto, origen, tomada_en").eq("camara_id", camaraId).maybeSingle();
-        if (error) throw new Error(error.message);
-        return data ? { url: "data:image/jpeg;base64," + data.imagen, ancho: data.ancho, alto: data.alto, origen: data.origen, tomada: ms(data.tomada_en) } : null;
-      },
-      async guardarFotoCamara(camaraId, foto) {
-        revisar(await db.rpc("guardar_foto_camara", { p_camara_id: camaraId, p_imagen: foto.imagen, p_ancho: foto.ancho, p_alto: foto.alto }));
-      },
+      // Mapeo de cámaras: polígono de cada plaza sobre la foto de la cámara (coordenadas 0..1).
+      // La foto en sí no se guarda: solo se usa en el panel mientras se marcan las plazas.
       async mapeoCamara(camaraId) {
         return revisar(await db.from("camara_plazas").select("plaza_id, poligono").eq("camara_id", camaraId));
       },

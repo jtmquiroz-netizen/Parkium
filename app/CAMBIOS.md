@@ -514,3 +514,9 @@ En modo demo los pagos son simulados (pasarela de prueba). Con Supabase se usa T
 - **Noche y lluvia:** si el cuadro está oscuro, el detector lo aclara antes de la IA (`parkium.aclarar`). Con las fotos de día oscurecidas y con lluvia simulada: 59 → 62 de 72 plazas bien, sin inventar autos. Se probó también quitar el ruido y bajar la confianza: no ayudaban.
 - `medir_precision.py resultado --hora-local 9` separa día y noche por la hora de la cámara (el estacionamiento iluminado de noche engañaba al criterio por brillo) y `medir_precision.py estres` vuelve a pasar la IA por las fotos anotadas, tal cual, oscurecidas y con lluvia.
 - `node e2e/servidor-publicado.js` sin argumentos usa el servidor encendido (antes, sin argumentos, probaba la demo sin avisar).
+
+## Lo que promete el plan, cumplido · 29 nov 2026 (versión 3.1)
+- **Sin imágenes guardadas:** migración `20261129000100_sin_fotos_de_camaras.sql` borra la tabla `camaras_fotos` y las funciones que la llenaban (`guardar_foto_camara`, `foto_desde_camara`). El detector con ventana ya no manda una foto cada 10 minutos. En el panel, «🗺️ Mapear» toma la foto del detector (sola, si la cámara está «▶ En vivo») o una subida a mano, y la usa solo mientras la ventana está abierta. Lo único que se guarda son los polígonos de las plazas. La política de privacidad lo dice.
+- **Rotación:** migración `20261129000200_rotacion.sql`: `analitica_centro` suma `llegadas_camara` y `rotacion` (llegadas vistas por las cámaras ÷ plazas ÷ días). En la demo se calcula con la ley de Little (horas abiertas × ocupación ÷ estadía). Panel → Analíticas: tarjeta «Rotación» (reemplaza «Ingreso por reserva», que repetía el ticket promedio).
+- **YouTube sin audio:** muchas cámaras en vivo ahora vienen solo con video; `servicio.resolver_fuente` acepta ese formato.
+- Pruebas nuevas: `e2e/panel.spec.js` (rotación visible; la foto del mapeo no queda guardada) y la de la base comprueba que ya no existe dónde guardar fotos.
