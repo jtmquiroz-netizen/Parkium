@@ -71,6 +71,7 @@ MODEL_NAME      = "yolov8s.pt"   # el validado en el video de prueba (pruebas/);
 IMGSZ           = 1280           # tamaño de análisis validado; 640 es más rápido en computadores lentos
 VEHICLE_CLASSES = {2: "auto", 3: "moto", 5: "bus", 7: "camioneta"}
 CONF_THRESHOLD  = 0.40
+OSCURO          = 90             # brillo medio (0-255) bajo el cual el cuadro se aclara antes de la IA (noche, lluvia)
 ZONES_FILE      = "parkium_zones.json"
 SYNC_INTERVAL   = 10             # segundos entre sync con BD
 ESTABLE_SEG     = 0.0            # la espera ya la hace geometria.Plazas (OCUPAR_SEG / LIBERAR_SEG)
@@ -192,6 +193,19 @@ class Database:
 # ─────────────────────────────────────────────────────────────
 # DETECTOR DE VEHÍCULOS  (YOLOv8)
 # ─────────────────────────────────────────────────────────────
+def aclarar(frame_bgr):
+    """De noche o con lluvia la IA pierde autos oscuros. Si el cuadro está oscuro, lo aclara con
+    una curva gamma (lleva el brillo medio a ~100) y un desenfoque leve para no realzar el ruido.
+    Medido con fotos de día oscurecidas: 59/72 → 62/72 plazas bien, sin inventar autos;
+    eliminar el ruido (fastNlMeans) empeoraba las muy oscuras."""
+    m = float(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY).mean())
+    if m >= OSCURO:
+        return frame_bgr
+    gamma = np.log(100 / 255) / np.log(max(m, 5) / 255)
+    tabla = np.clip(((np.arange(256) / 255) ** gamma) * 255, 0, 255).astype(np.uint8)
+    return cv2.LUT(cv2.GaussianBlur(frame_bgr, (3, 3), 0), tabla)
+
+
 class Detector:
     def __init__(self):
         print(f"[IA] Cargando {MODEL_NAME}...")
@@ -204,6 +218,7 @@ class Detector:
         general encuentra bien los autos pero a veces los nombra "celular" o "barco"."""
         # Nunca más grande que el propio cuadro: una cámara chica no gana nada y la IA va el doble de lenta
         imgsz = min(IMGSZ, -(-frame_bgr.shape[1] // 32) * 32)
+        frame_bgr = aclarar(frame_bgr)
         results = self.model(frame_bgr, verbose=False, imgsz=imgsz,
                              classes=None if area_plaza else list(VEHICLE_CLASSES.keys()))[0]
         boxes = []

@@ -507,3 +507,10 @@ En modo demo los pagos son simulados (pasarela de prueba). Con Supabase se usa T
 - **Precisión:** `detector/medir_precision.py` (registrar / resultado). Registro en curso con la cámara del Aeon Mall (`detector/pruebas/precision-aeon/`, una foto cada 10 min por 14 h, de día y de noche). Primeras 2 fotos: 11 de 12 plazas bien.
 - `servidor/Activar inicio automatico.bat` y `Desactivar…`: encender el servidor al iniciar Windows (no activado).
 - Cuenta fija de conductor también en la base real (la crea el servidor).
+
+## Precisión medida y detector afinado · 29 nov 2026 (versión final 3.0)
+- **Precisión real** en la cámara del Aeon Mall (16 fotos, 96 plazas revisadas a mano, de día y de noche): **95 de 96 bien (99 %)**, ninguna plaza marcada ocupada sin auto. Con las reglas nuevas, las mismas 16 fotos dan **96 de 96**.
+- **Error corregido:** un auto bien estacionado con la trompa sobre la solera (fuera del dibujo de la plaza) no contaba. Ahora la parte que sobresale por delante de la plaza no resta (`geometria.contacto`).
+- **Noche y lluvia:** si el cuadro está oscuro, el detector lo aclara antes de la IA (`parkium.aclarar`). Con las fotos de día oscurecidas y con lluvia simulada: 59 → 62 de 72 plazas bien, sin inventar autos. Se probó también quitar el ruido y bajar la confianza: no ayudaban.
+- `medir_precision.py resultado --hora-local 9` separa día y noche por la hora de la cámara (el estacionamiento iluminado de noche engañaba al criterio por brillo) y `medir_precision.py estres` vuelve a pasar la IA por las fotos anotadas, tal cual, oscurecidas y con lluvia.
+- `node e2e/servidor-publicado.js` sin argumentos usa el servidor encendido (antes, sin argumentos, probaba la demo sin avisar).

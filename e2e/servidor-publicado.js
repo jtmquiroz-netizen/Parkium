@@ -1,15 +1,21 @@
 // Prueba manual: la página publicada (github.io) usando el servidor encendido en este computador,
 // ANTES de publicar: el navegador de prueba recibe el código local y un servidor.json con los túneles.
-//   node e2e/servidor-publicado.js <url túnel base> <url túnel detector> <llave anon>
+//   node e2e/servidor-publicado.js [<url túnel base> <url túnel detector> <llave anon>]
+//   (sin argumentos usa los del servidor.json publicado: el servidor tiene que estar encendido)
 const { chromium } = require("@playwright/test");
 const fs = require("fs");
 const path = require("path");
 
-const [base, detector, anon] = process.argv.slice(2);
+let [base, detector, anon] = process.argv.slice(2);
 const APP = path.resolve(__dirname, "../app");
 const PAGINA = "https://jtmquiroz-netizen.github.io/Parkium/";
 
 (async () => {
+  if (!base) {
+    const s = await (await fetch(PAGINA + "servidor.json?t=" + Date.now())).json();
+    if (!s.activo) throw new Error("El servidor no está encendido (servidor.json dice activo: false)");
+    ({ SUPABASE_URL: base, DETECTOR_URL: detector, SUPABASE_ANON: anon } = s);
+  }
   const nav = await chromium.launch({ channel: "msedge" });
   const ctx = await nav.newContext({ viewport: { width: 1400, height: 950 }, serviceWorkers: "block" });
   await ctx.route(PAGINA + "**", (route) => {

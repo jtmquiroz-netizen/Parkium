@@ -3,6 +3,13 @@
 Formato: cada subida a GitHub lleva su tag `vX.Y.Z` y su entrada aquí. El detalle técnico de cada
 parte está en [app/CAMBIOS.md](app/CAMBIOS.md).
 
+## v3.0.0 · 29 nov 2026 — Versión final: precisión medida
+- **Precisión del detector en una cámara real** (Aeon Mall, 16 fotos de día y de noche, 96 plazas revisadas a
+  mano): 99 % (95/96) y ninguna plaza ocupada inventada. Con los ajustes de esta versión: 96/96.
+- Un auto estacionado con la trompa sobre la solera ya no queda como «libre».
+- De noche o con lluvia el detector aclara la imagen antes de la IA (noche y lluvia simuladas: 59 → 62 de 72).
+- `medir_precision.py estres` (noche y lluvia simuladas) y `--hora-local` para separar día y noche.
+
 ## v2.3.1 · 29 nov 2026 — Servidor más robusto
 - Si Cloudflare tarda o limita un túnel, el servidor reintenta con esperas; si el del detector no se
   abre, todo lo demás sigue funcionando (solo falta el video del detector desde internet).

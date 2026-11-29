@@ -47,14 +47,17 @@ def contacto(caja, poligono, filas=3, columnas=7):
     """Fracción de la franja de abajo del auto que cae dentro de la plaza (0 a 1)."""
     x1, y1, x2, y2 = caja
     alto = (y2 - y1) * FRANJA_SUELO
+    fondo = max(p[1] for p in poligono)
     total = dentro_n = 0
     for f in range(filas):
         y = y2 - alto * (f + 0.5) / filas
+        if y > fondo:
+            continue        # la trompa que sobresale por delante de la plaza (sobre la solera o el pasto) no resta
         for c in range(columnas):
             x = x1 + (x2 - x1) * (c + 0.5) / columnas
             total += 1
             dentro_n += dentro((x, y), poligono)
-    return dentro_n / total
+    return dentro_n / total if total else 0.0
 
 
 def plaza_de(caja, plazas):

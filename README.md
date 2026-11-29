@@ -59,6 +59,21 @@ npm run test:e2e      # la app en Edge, como un conductor
 Detector: `python app/detector/test_geometria.py` y `python app/detector/prueba_video.py …` (ver el archivo).
 Precisión en una cámara real: `python app/detector/medir_precision.py registrar|resultado …`.
 
+## Precisión del detector
+
+Medida en una cámara pública de estacionamiento (Aeon Mall Suzaka, YouTube), revisando a mano cada plaza
+de 16 fotos tomadas cada 10 minutos, de día y de noche:
+
+| | Plazas bien | Autos no vistos | Ocupadas inventadas |
+|---|---|---|---|
+| Fotos reales (detector de v2.3) | 95 / 96 (99 %) | 1 | 0 |
+| Fotos reales (detector de v3.0) | 96 / 96 (100 %) | 0 | 0 |
+| Fotos de día oscurecidas y con lluvia (v3.0) | 62 / 72 (86 %) | 10 | 0 |
+
+El estacionamiento estuvo vacío de noche, así que la noche con autos se probó oscureciendo las fotos de día.
+Cuando falla, el detector **deja pasar un auto** (la plaza se ve libre); nunca marcó una plaza ocupada sin
+auto. Para repetirlo: `python app/detector/medir_precision.py registrar|resultado|estres …`.
+
 ## Versiones
 
 Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/jtmquiroz-netizen/Parkium/releases).

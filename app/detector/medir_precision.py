@@ -14,8 +14,15 @@ Mide qué tan bien acierta el detector, plaza por plaza, en una cámara real.
    (mirando NNN_limpia.jpg). Ej: {"001": ["A2", "A3"], "002": ["A2"]}
 
 3) RESULTADO:
-     python medir_precision.py resultado <carpeta>
+     python medir_precision.py resultado <carpeta> [--hora-local 9]
    Acierto total, por plaza y de día / de noche, y la lista de errores para revisarlos.
+   De noche = entre las 19:00 y las 07:00 en la hora de la cámara (--hora-local = diferencia
+   con UTC; Chile -3, Japón 9). Sin --hora-local se usa el brillo de la foto.
+
+4) REVISAR CON LAS REGLAS ACTUALES y PRUEBA DE ESTRÉS (noche y lluvia simuladas):
+     python medir_precision.py estres <plazas.json> <carpeta>
+   Vuelve a pasar la IA por las fotos anotadas (NNN_limpia.jpg) con el detector de hoy, y por
+   las mismas fotos oscurecidas y con lluvia, para ver cuánto aguanta sin esperar a que llueva.
 """
 import argparse
 import json
@@ -93,7 +100,11 @@ def resultado(a):
         if f["foto"] not in verdad:
             continue
         ocupadas = set(verdad[f["foto"]])
-        momento = "noche" if f["brillo"] < a.umbral_noche else "dia"
+        if a.hora_local is None:
+            momento = "noche" if f["brillo"] < a.umbral_noche else "dia"
+        else:
+            hora = (datetime.fromisoformat(f["utc"]).hour + a.hora_local) % 24
+            momento = "noche" if hora >= 19 or hora < 7 else "dia"
         for plaza, ia in f["ia"].items():
             real = plaza in ocupadas
             ok = (ia == "ocupada") == real
@@ -116,6 +127,53 @@ def resultado(a):
               open(os.path.join(a.carpeta, "resultado.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
+def estres(a):
+    """La IA (una foto, sin las reglas de tiempo) sobre las fotos anotadas, tal cual y alteradas."""
+    import numpy as np
+    import parkium as P
+    P.MODEL_NAME = os.path.join(AQUI, a.modelo)
+    det = P.Detector()
+    plazas_n = json.load(open(a.plazas, encoding="utf-8"))
+    verdad = json.load(open(os.path.join(a.carpeta, "verdad.json"), encoding="utf-8"))
+
+    def oscura(im, f, rng):
+        return np.clip(im * f + rng.normal(0, 6, im.shape), 0, 255).astype(np.uint8)
+
+    def lluvia(im, rng):
+        im = cv2.GaussianBlur(oscura(im, 0.6, rng), (5, 5), 0)
+        gotas = np.zeros(im.shape[:2], np.uint8)
+        for _ in range(600):
+            x, y = int(rng.integers(0, im.shape[1])), int(rng.integers(0, im.shape[0]))
+            cv2.line(gotas, (x, y), (x + 4, y + 18), 255, 1)
+        return np.clip(im.astype(int) + (cv2.GaussianBlur(gotas, (3, 3), 0)[..., None] * 0.35).astype(int), 0, 255).astype(np.uint8)
+
+    casos = [("tal cual", lambda im, r: im, False),
+             ("oscura ×0,5", lambda im, r: oscura(im, 0.5, r), True),
+             ("oscura ×0,3", lambda im, r: oscura(im, 0.3, r), True),
+             ("oscura ×0,18", lambda im, r: oscura(im, 0.18, r), True),
+             ("lluvia", lluvia, True)]
+    resumen = {}
+    for nombre, alterar, solo_con_autos in casos:
+        ok = tot = fn = fp = 0
+        for n, ocupadas in sorted(verdad.items()):
+            if solo_con_autos and not ocupadas:
+                continue                          # oscurecer una foto vacía no prueba nada
+            im = cv2.imread(os.path.join(a.carpeta, n + "_limpia.jpg"))
+            if im is None:
+                continue
+            im = alterar(im, np.random.default_rng(int(n)))
+            alto, ancho = im.shape[:2]
+            plazas = {k: [(round(x * ancho), round(y * alto)) for x, y in v] for k, v in plazas_n.items()}
+            area = sum(g.area(v) for v in plazas.values()) / len(plazas)
+            vistas = {g.plaza_de(b[:4], plazas) for b in det.detectar(im, area)}
+            for k in plazas:
+                real, ia = k in ocupadas, k in vistas
+                ok += real == ia; tot += 1; fn += real and not ia; fp += ia and not real
+        resumen[nombre] = {"bien": ok, "total": tot, "no_vistos": fn, "falsas_ocupadas": fp}
+        print(f"  {nombre:13s} {100 * ok / max(tot, 1):5.1f} % ({ok}/{tot}) · no vistos {fn} · falsas ocupadas {fp}", flush=True)
+    json.dump(resumen, open(os.path.join(a.carpeta, "estres.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Mide el acierto del detector en una cámara real")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -123,5 +181,7 @@ if __name__ == "__main__":
     r.add_argument("--cada", type=float, default=10); r.add_argument("--horas", type=float, default=14)
     r.add_argument("--modelo", default="yolov8s.pt")
     s = sub.add_parser("resultado"); s.add_argument("carpeta"); s.add_argument("--umbral-noche", type=float, default=60)
+    s.add_argument("--hora-local", type=float, default=None)
+    e = sub.add_parser("estres"); e.add_argument("plazas"); e.add_argument("carpeta"); e.add_argument("--modelo", default="yolov8s.pt")
     a = ap.parse_args()
-    registrar(a) if a.cmd == "registrar" else resultado(a)
+    {"registrar": registrar, "resultado": resultado, "estres": estres}[a.cmd](a)
