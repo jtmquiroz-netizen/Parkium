@@ -279,7 +279,16 @@
     if (cfgDet && cfgDet.activo && cfgDet.url && "EventSource" in window) conectarDetector(cfgDet.url);
 
     /* --- sesión y cuentas (solo en este navegador) --- */
-    const usuarios = () => LS.get("usuarios", []);
+    // Cuenta de conductor fija para presentar la demo en cualquier navegador (los datos de
+    // acceso están en «Cómo ingresar a Parkium»). Aquí solo va el hash de la contraseña.
+    const CUENTA_DEMO = { nombre: "Conductor Demo", email: "demo.conductor@parkium.cl",
+      hash: "708442b3d1a4f61181e8ce91e3be40a0bbf25f54ea3185c656b9f530d74d8d48",
+      patente: "", vehiculo: "Auto", rol: "conductor", rut: "111111111", num_documento: "100000001", telefono: "",
+      completo: true, preferencias: {}, consentimiento_version: "", consentimiento_en: null };
+    const usuarios = () => {
+      const us = LS.get("usuarios", []);
+      return us.some((u) => u.email === CUENTA_DEMO.email) ? us : [...us, { ...CUENTA_DEMO }];
+    };
     function sesion() { return LS.get("sesion", null); }
     function setSesion(u) {
       if (u) LS.set("sesion", u); else LS.del("sesion");
