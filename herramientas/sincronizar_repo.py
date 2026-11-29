@@ -70,6 +70,9 @@ def main():
     if not os.path.isdir(os.path.join(DESTINO, ".git")):
         sys.exit(f"No encontré el clon del repositorio en {DESTINO}")
     # 1) Borra del clon todo lo que no sea .git (el clon queda igual al proyecto)
+    #    (menos app/servidor.json: lo escribe el servidor directo en GitHub y se conserva)
+    conservar = os.path.join(DESTINO, "app", "servidor.json")
+    guardado = open(conservar, "rb").read() if os.path.exists(conservar) else None
     for x in os.listdir(DESTINO):
         if x != ".git":
             ruta = os.path.join(DESTINO, x)
@@ -92,6 +95,9 @@ def main():
                     continue
                 os.makedirs(os.path.join(DESTINO, rel_c), exist_ok=True)
                 shutil.copy2(os.path.join(RAIZ, rel), os.path.join(DESTINO, rel)); copiados += 1
+    if guardado is not None:
+        os.makedirs(os.path.dirname(conservar), exist_ok=True)
+        open(conservar, "wb").write(guardado)
     # 3) Ningún secreto conocido
     malos = []
     for carpeta, subs, archivos in os.walk(DESTINO):

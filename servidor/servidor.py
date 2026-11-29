@@ -150,24 +150,34 @@ def respaldar(guardar=7):
 
 
 # ── 2. Túneles de Cloudflare ────────────────────────────────────
-def tunel(puerto):
-    """Abre un túnel rápido de Cloudflare hacia un puerto local y devuelve su dirección https."""
-    p = lanzar([CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{puerto}"])
-    encontrada = {}
+def tunel(puerto, intentos=4):
+    """Abre un túnel rápido de Cloudflare hacia un puerto local y devuelve (proceso, dirección https).
+    Cloudflare a veces tarda o limita los túneles seguidos: se reintenta con esperas crecientes."""
+    ultimo = ""
+    for intento in range(1, intentos + 1):
+        p = lanzar([CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{puerto}"])
+        encontrada, lineas = {}, []
 
-    def leer():
-        for linea in p.stderr:
-            m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", linea)
-            if m and "url" not in encontrada:
-                encontrada["url"] = m.group(0)
-    threading.Thread(target=leer, daemon=True).start()
-    for _ in range(60):
-        if "url" in encontrada:
-            return p, encontrada["url"]
-        if p.poll() is not None:
-            break
-        time.sleep(1)
-    raise RuntimeError(f"El túnel del puerto {puerto} no entregó dirección. Revisa tu conexión a internet.")
+        def leer(p=p, encontrada=encontrada, lineas=lineas):
+            for linea in p.stderr:
+                lineas.append(linea.strip()); del lineas[:-5]
+                m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", linea)
+                if m and "url" not in encontrada:
+                    encontrada["url"] = m.group(0)
+        threading.Thread(target=leer, daemon=True).start()
+        for _ in range(45):
+            if "url" in encontrada:
+                return p, encontrada["url"]
+            if p.poll() is not None:
+                break
+            time.sleep(1)
+        p.terminate()
+        ultimo = " | ".join(l for l in lineas if l)[-300:]
+        if intento < intentos:
+            espera = 10 * intento
+            print(f"   El túnel del puerto {puerto} no respondió (intento {intento}); reintento en {espera} s…", flush=True)
+            time.sleep(espera)
+    raise RuntimeError(f"El túnel del puerto {puerto} no entregó dirección. Revisa tu conexión a internet. {ultimo}")
 
 
 def esperar_https(url, cabeceras=None, intentos=40):
@@ -256,8 +266,12 @@ def main():
         estado["p_base"], estado["base"] = tunel(54321)
         print(f"   Base:     {estado['base']}")
         if not a.sin_detector:
-            estado["p_det"], estado["det"] = tunel(8765)
-            print(f"   Detector: {estado['det']}")
+            try:
+                estado["p_det"], estado["det"] = tunel(8765)
+                print(f"   Detector: {estado['det']}")
+            except RuntimeError as e:          # sin túnel del detector, todo lo demás sigue funcionando
+                estado["p_det"], estado["det"] = None, ""
+                print(f"⚠️  {e}\n   Sigo sin video del detector desde internet (en este computador sí se ve).", flush=True)
         env_f = os.path.join(AQUI, "funciones.env")
         with open(env_f, "w", encoding="utf-8") as f:
             f.write(f"PARKIUM_FUNCIONES_URL={estado['base']}/functions/v1\n"

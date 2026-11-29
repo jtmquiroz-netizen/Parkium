@@ -3,6 +3,11 @@
 Formato: cada subida a GitHub lleva su tag `vX.Y.Z` y su entrada aquí. El detalle técnico de cada
 parte está en [app/CAMBIOS.md](app/CAMBIOS.md).
 
+## v2.3.1 · 29 nov 2026 — Servidor más robusto
+- Si Cloudflare tarda o limita un túnel, el servidor reintenta con esperas; si el del detector no se
+  abre, todo lo demás sigue funcionando (solo falta el video del detector desde internet).
+- `herramientas/sincronizar_repo.py` conserva `app/servidor.json` al sincronizar.
+
 ## v2.3.0 · 29 nov 2026 — El proyecto completo en el repositorio
 - **Todo el proyecto** queda en GitHub con la misma estructura que la carpeta de trabajo: página (`app/`),
   detector, servidor, base de datos (migraciones, función de pagos y pruebas) y pruebas de navegador.
