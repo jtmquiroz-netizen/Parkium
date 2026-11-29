@@ -1,7 +1,4 @@
 {
- "activo": true,
- "SUPABASE_URL": "https://tip-mid-again-fairly.trycloudflare.com",
- "SUPABASE_ANON": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.9nEHeGnUz6ZU2AnDcrFW7I4ocWXpTKrNisy1_JkTRfc",
- "DETECTOR_URL": "https://queens-tigers-league-bulletin.trycloudflare.com",
- "desde": "2026-11-29T04:51:32+00:00"
+ "activo": false,
+ "desde": "2026-11-29T14:12:48+00:00"
 }
