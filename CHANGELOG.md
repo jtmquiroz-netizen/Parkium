@@ -3,6 +3,13 @@
 Formato: cada subida a GitHub lleva su tag `vX.Y.Z` y su entrada aquí. El detalle técnico de cada
 parte está en [app/CAMBIOS.md](app/CAMBIOS.md).
 
+## v3.1.1 · 29 nov 2026 — Precisión en una segunda cámara
+- **Brighton (Utah, con nieve)**, 41 fotos revisadas a mano: 93,5 % en vivo y 97,7 % foto por foto.
+  Ninguna plaza ocupada inventada.
+- El lote se vació antes de oscurecer: de noche solo se comprobó que no inventa autos (50/50).
+  La noche con autos sigue medida con fotos oscurecidas.
+- `medir_precision.py`: plazas «dudosas» que no se cuentan y `--plazas-solo`.
+
 ## v3.1.0 · 29 nov 2026 — Lo que promete el plan, cumplido
 - **No se guardan imágenes:** la base ya no guarda fotos de las cámaras y el detector dejó de enviarlas.
   La foto para marcar las plazas vive solo en el panel mientras se marca (del detector o subida a mano).

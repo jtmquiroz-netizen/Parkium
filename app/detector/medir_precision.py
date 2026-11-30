@@ -14,7 +14,7 @@ Mide qué tan bien acierta el detector, plaza por plaza, en una cámara real.
    (mirando NNN_limpia.jpg). Ej: {"001": ["A2", "A3"], "002": ["A2"]}
 
 3) RESULTADO:
-     python medir_precision.py resultado <carpeta> [--hora-local 9]
+     python medir_precision.py resultado <carpeta> [--hora-local 9] [--plazas-solo A1,A2]
    Acierto total, por plaza y de día / de noche, y la lista de errores para revisarlos.
    De noche = entre las 19:00 y las 07:00 en la hora de la cámara (--hora-local = diferencia
    con UTC; Chile -3, Japón 9). Sin --hora-local se usa el brillo de la foto.
@@ -99,13 +99,18 @@ def resultado(a):
     for f in filas:
         if f["foto"] not in verdad:
             continue
-        ocupadas = set(verdad[f["foto"]])
+        v = verdad[f["foto"]]
+        # Lista de ocupadas, o {"ocupadas": [...], "dudosas": [...]} (las dudosas no se cuentan)
+        ocupadas = set(v["ocupadas"] if isinstance(v, dict) else v)
+        dudosas = set(v.get("dudosas", [])) if isinstance(v, dict) else set()
         if a.hora_local is None:
             momento = "noche" if f["brillo"] < a.umbral_noche else "dia"
         else:
             hora = (datetime.fromisoformat(f["utc"]).hour + a.hora_local) % 24
             momento = "noche" if hora >= 19 or hora < 7 else "dia"
         for plaza, ia in f["ia"].items():
+            if plaza in dudosas or (a.plazas_solo and plaza not in a.plazas_solo):
+                continue
             real = plaza in ocupadas
             ok = (ia == "ocupada") == real
             for k in ("todo", momento):
@@ -155,7 +160,9 @@ def estres(a):
     resumen = {}
     for nombre, alterar, solo_con_autos in casos:
         ok = tot = fn = fp = 0
-        for n, ocupadas in sorted(verdad.items()):
+        for n, v in sorted(verdad.items()):
+            ocupadas = set(v["ocupadas"] if isinstance(v, dict) else v)
+            dudosas = set(v.get("dudosas", [])) if isinstance(v, dict) else set()
             if solo_con_autos and not ocupadas:
                 continue                          # oscurecer una foto vacía no prueba nada
             im = cv2.imread(os.path.join(a.carpeta, n + "_limpia.jpg"))
@@ -167,6 +174,8 @@ def estres(a):
             area = sum(g.area(v) for v in plazas.values()) / len(plazas)
             vistas = {g.plaza_de(b[:4], plazas) for b in det.detectar(im, area)}
             for k in plazas:
+                if k in dudosas:
+                    continue
                 real, ia = k in ocupadas, k in vistas
                 ok += real == ia; tot += 1; fn += real and not ia; fp += ia and not real
         resumen[nombre] = {"bien": ok, "total": tot, "no_vistos": fn, "falsas_ocupadas": fp}
@@ -182,6 +191,7 @@ if __name__ == "__main__":
     r.add_argument("--modelo", default="yolov8s.pt")
     s = sub.add_parser("resultado"); s.add_argument("carpeta"); s.add_argument("--umbral-noche", type=float, default=60)
     s.add_argument("--hora-local", type=float, default=None)
+    s.add_argument("--plazas-solo", type=lambda t: set(t.split(",")), default=None, help="ej. A1,A2: cuenta solo esas plazas")
     e = sub.add_parser("estres"); e.add_argument("plazas"); e.add_argument("carpeta"); e.add_argument("--modelo", default="yolov8s.pt")
     a = ap.parse_args()
     {"registrar": registrar, "resultado": resultado, "estres": estres}[a.cmd](a)

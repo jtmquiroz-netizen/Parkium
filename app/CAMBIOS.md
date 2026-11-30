@@ -520,3 +520,11 @@ En modo demo los pagos son simulados (pasarela de prueba). Con Supabase se usa T
 - **Rotación:** migración `20261129000200_rotacion.sql`: `analitica_centro` suma `llegadas_camara` y `rotacion` (llegadas vistas por las cámaras ÷ plazas ÷ días). En la demo se calcula con la ley de Little (horas abiertas × ocupación ÷ estadía). Panel → Analíticas: tarjeta «Rotación» (reemplaza «Ingreso por reserva», que repetía el ticket promedio).
 - **YouTube sin audio:** muchas cámaras en vivo ahora vienen solo con video; `servicio.resolver_fuente` acepta ese formato.
 - Pruebas nuevas: `e2e/panel.spec.js` (rotación visible; la foto del mapeo no queda guardada) y la de la base comprueba que ya no existe dónde guardar fotos.
+
+## Precisión en una segunda cámara · 29 nov 2026 (versión 3.1.1)
+- **Brighton (Utah):** 41 fotos con nieve y dos filas de plazas, de las 13:50 a las 20:30 de allá, revisadas a mano. Registro en vivo: **93,5 %**. Foto por foto con las reglas de v3.1: **97,7 %**. Ninguna plaza ocupada inventada en ningún caso.
+- **Noche:** el lote se vació antes de oscurecer, así que con poca luz solo se pudo comprobar que no inventa autos (50 de 50). Con autos, la noche sigue medida con fotos oscurecidas: 94,9 % a la mitad de luz.
+- **Dónde falla:** la fila de atrás cuando los autos de adelante la tapan, y una camioneta grande cruzada entre la plaza y el pasillo. La IA la ve, pero el filtro de tamaño la descarta a propósito. Se probó medir solo la parte de la camioneta que queda dentro de la plaza, pero no cambió nada y se dejó como estaba.
+- `medir_precision.py`:
+  - `verdad.json` acepta `{"ocupadas": [...], "dudosas": [...]}`; las dudosas no se cuentan.
+  - `resultado --plazas-solo A1,A2` mide solo algunas plazas.

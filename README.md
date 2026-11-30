@@ -70,9 +70,24 @@ de 16 fotos tomadas cada 10 minutos, de día y de noche:
 | Fotos reales (detector de v3.0) | 96 / 96 (100 %) | 0 | 0 |
 | Fotos de día oscurecidas y con lluvia (v3.0) | 62 / 72 (86 %) | 10 | 0 |
 
-El estacionamiento estuvo vacío de noche, así que la noche con autos se probó oscureciendo las fotos de día.
-Cuando falla, el detector **deja pasar un auto** (la plaza se ve libre); nunca marcó una plaza ocupada sin
-auto. Para repetirlo: `python app/detector/medir_precision.py registrar|resultado|estres …`.
+Segunda cámara, más difícil (Brighton, Utah, nieve): 10 plazas en dos filas, la de atrás tapada a ratos por
+los autos de adelante. 41 fotos cada 10 minutos, desde las 13:50 hasta las 20:30 (hora de allá), revisadas a mano:
+
+| | Plazas bien | Autos no vistos | Ocupadas inventadas |
+|---|---|---|---|
+| Registro en vivo (con los tiempos de confirmación) | 360 / 385 (93,5 %) | 25 | 0 |
+| Las mismas fotos, una por una (v3.1) | 376 / 385 (97,7 %) | 9 | 0 |
+| Solo con poca luz (atardecer y noche, lote vacío) | 50 / 50 | — | 0 |
+| Fotos de día oscurecidas ×0,5 / ×0,3 | 94,9 % / 86,8 % | 15 / 39 | 0 |
+| Fotos de día con lluvia simulada | 89,5 % | 31 | 0 |
+
+No se contaron 9 plazas «dudosas» (marcadas en `verdad.json`): una camioneta grande que quedó cruzada,
+con la caja dentro de la plaza y la cabina en el pasillo, y autos que iban pasando. Contándolas como ocupadas,
+el registro en vivo da 361 / 394 (91,6 %).
+Los dos estacionamientos quedaron vacíos al oscurecer: en ninguna de las dos cámaras hubo autos de noche
+que medir. Con poca luz no inventó autos, y la noche con autos se probó oscureciendo las fotos de día.
+Cuando falla, el detector **deja pasar un auto** (la plaza se ve libre). En las 57 fotos revisadas de
+las dos cámaras no marcó ninguna plaza ocupada sin auto. Para repetirlo: `python app/detector/medir_precision.py registrar|resultado|estres …`.
 
 ## Versiones
 
